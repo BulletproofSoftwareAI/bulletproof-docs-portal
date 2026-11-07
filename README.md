@@ -1,0 +1,96 @@
+# bulletproof-docs-portal
+
+Minimal local web app to browse and PDF-export project documentation
+across all projects under a configurable root directory (`DOCS_ROOT`).
+
+![bulletproof-docs-portal — overview](docs/media/infographic.png)
+
+## What it does
+
+- Walks the directory set by `DOCS_ROOT` and lists every project that has docs
+- For each project, shows a tree of all `.md` and `.html` files
+- Click a doc → renders as HTML in your browser
+- "Download PDF" button on every page
+- "Download all as ZIP" per project
+- One shared token (`DOCS_PORTAL_TOKEN`) guards every page except `/healthz`. No database,
+  no compliance service. One process.
+
+## Run
+
+```bash
+cd bulletproof-docs-portal
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+export DOCS_PORTAL_TOKEN="$(openssl rand -hex 24)"   # keep this value; clients send it
+.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8090
+```
+
+Every route except `/healthz` requires the token, sent as `Authorization: Bearer <token>` or
+`X-Docs-Token: <token>`. Without `DOCS_PORTAL_TOKEN` set the portal fails closed (HTTP 503);
+a missing or wrong token gets HTTP 401.
+
+```bash
+curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" http://127.0.0.1:8090/
+```
+
+A browser does not send that header on its own: add it with a request-header extension
+scoped to `127.0.0.1:8090`, or use `curl` as shown in [How to use](docs/HOW-TO-USE.md).
+
+## Configure
+
+```bash
+DOCS_ROOT=/path/to/projects .venv/bin/uvicorn app:app --host 127.0.0.1 --port 8090
+```
+
+| Variable | Default | Effect |
+|----------|---------|--------|
+| `DOCS_ROOT` | `~/Code` | Directory whose immediate subdirectories are the projects. |
+| `DOCS_PORTAL_TOKEN` | unset (portal refuses requests) | Shared secret every request except `/healthz` must present. |
+| `DOCS_PORTAL_PDF_FETCH` | unset (no fetching) | `1` lets PDF export fetch the URLs a doc references; unset, external images and stylesheets, and inline `data:` images, are left out of PDFs. |
+
+## Native deps for PDF export
+
+WeasyPrint needs Cairo + Pango. On macOS:
+
+```bash
+brew install cairo pango gdk-pixbuf libffi
+```
+
+On Debian/Ubuntu:
+
+```bash
+sudo apt-get install libcairo2 libpango-1.0-0 libpangoft2-1.0-0 libgdk-pixbuf-2.0-0
+```
+
+## Tests
+
+The suite covers the access guards (503 without `DOCS_PORTAL_TOKEN`, 401 for a missing or wrong token,
+200 with it, 400 for `..` traversal and for a symlink that leaves `DOCS_ROOT`) and PDF export (output, no outbound fetch, the exact `1` opt-in, header escaping), so it
+needs the native libraries above. It builds its own throwaway `DOCS_ROOT` and token.
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest -q
+```
+
+## Documentation
+
+- [Overview](docs/OVERVIEW.md) — what it is and how it works
+- [Install](docs/INSTALL.md) · [How to use](docs/HOW-TO-USE.md) · [Administrator guide](docs/ADMINISTRATOR.md)
+- [SBOM](docs/SBOM.md) · [Security scan report](docs/scan/scan-report.md) (Code Hardener, 2026-07-24; it
+  predates CVE-2026-106443). As of 2026-10-29, `trivy fs --scanners vuln --severity HIGH,CRITICAL .`
+  reports 0 HIGH/CRITICAL in `requirements.txt` (WeasyPrint 70.0 fixes CVE-2026-106443).
+- [Changelog](CHANGELOG.md)
+
+## Media
+
+A NotebookLM-generated overview set lives in [`media/`](media/): a briefing document
+([`media/system-overview.md`](media/system-overview.md)), an explainer video
+([`media/system-overview.mp4`](media/system-overview.mp4)), and a slide deck
+([`media/bulletproof-docs-portal-deck.pdf`](media/bulletproof-docs-portal-deck.pdf)).
+The overview infographic is
+[`docs/media/infographic.png`](docs/media/infographic.png).
+
+## License
+
+Apache-2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
