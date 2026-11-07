@@ -44,7 +44,7 @@ uvicorn exits with `cannot load library …` before serving any page. Install th
 ## 2. Get the code
 
 ```bash
-git clone https://github.com/bulletproofsoftware-ai/bulletproof-docs-portal.git
+git clone https://github.com/BulletproofSoftwareAI/bulletproof-docs-portal.git
 cd bulletproof-docs-portal
 ```
 
