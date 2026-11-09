@@ -60,7 +60,8 @@ name or resolves outside `DOCS_ROOT` (for example through `..` or a symlink).
 
 Renders one Markdown or HTML document. Markdown is converted with fenced-code, tables,
 table-of-contents, code highlighting, sane-lists, and attribute-list extensions. HTML files
-are served as-is.
+skip the conversion. Both are sanitised before display: scripts, styles, event handlers, frames
+and form controls are removed.
 
 ```bash
 curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" "http://localhost:8090/p/bulletproof-docs-portal/d/README.md"
@@ -131,9 +132,11 @@ does not live under `docs/`, `docs-site/`, or match `**/README.md` will not appe
 
 Authentication is one shared token (`DOCS_PORTAL_TOKEN`). Every doc under `DOCS_ROOT` is
 readable by anyone who can reach the port and holds the token. The path-traversal guard prevents escaping `DOCS_ROOT`, but it does not
-restrict *which* docs inside the root a caller may read. Docs are rendered without
-sanitising, so a script inside any doc under `DOCS_ROOT` runs in the portal's page and can read
-the other docs; point `DOCS_ROOT` only at trees you trust. Keep the bind address on
+restrict *which* docs inside the root a caller may read. Docs are sanitised
+before rendering and pages are sent with a script-free Content-Security-Policy, so a script,
+event handler, `style` or frame inside a doc is removed and an `.html` doc is shown unstyled and
+static (see the [Administrator Guide](ADMINISTRATOR.md)); still point `DOCS_ROOT` only at trees you
+trust. Keep the bind address on
 `127.0.0.1` for personal use; see the [Administrator Guide](ADMINISTRATOR.md) before
 exposing it to anyone else.
 

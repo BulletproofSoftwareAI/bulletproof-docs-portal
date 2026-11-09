@@ -20,6 +20,7 @@ import io
 import os
 import re
 import zipfile
+from html.parser import HTMLParser
 from pathlib import Path
 
 import markdown as md_lib
@@ -109,6 +110,41 @@ async def require_token(request: Request, call_next):
         return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
 
     return await call_next(request)
+
+
+# Response headers.
+#
+# The portal's own pages use inline <style> and style="" attributes and no script at all, so the
+# policy allows inline style and nothing else that executes: no script (inline, external or event
+# handler), no frames, no forms, no connections, images only from the portal itself or data: URIs.
+# Docs are also sanitised before rendering (_sanitize_html); this policy is the second line, for
+# anything a parser difference lets through.
+PAGE_CSP = (
+    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+# Raw file bytes and downloads are never a page: nothing in them may run or load anything.
+DOWNLOAD_CSP = "default-src 'none'; frame-ancestors 'none'; sandbox"
+# FastAPI's interactive API pages load their own script and style from a CDN and show no doc
+# content; they get the framing restriction only.
+_API_DOC_PATHS = {"/docs", "/redoc", "/docs/oauth2-redirect"}
+
+
+# Registered after require_token, so it wraps it: the 401 and 503 answers carry the headers too.
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path in _API_DOC_PATHS:
+        csp = "frame-ancestors 'none'"
+    elif response.headers.get("content-type", "").startswith("text/html"):
+        csp = PAGE_CSP
+    else:
+        csp = DOWNLOAD_CSP
+    response.headers["Content-Security-Policy"] = csp
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 _SEGMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -201,11 +237,149 @@ def _list_docs_in(project_dir: Path):
             yield (f.relative_to(project_dir), f)
 
 
+# Doc sanitiser.
+#
+# A doc is untrusted markup: Markdown passes raw HTML through, attr_list lets a doc set any
+# attribute, and .html docs are HTML outright. Nothing a doc contains is copied into the page.
+# The doc is parsed and re-serialised from an allowlist: only the elements and attributes below are
+# written back, every text node and attribute value is re-escaped, and every URL must be relative
+# or use an allowed scheme. Elements whose content is not text for the reader (script, style, svg,
+# ...) are dropped together with their content; any other unknown element is dropped and its text
+# kept. The output therefore has no script, no event handler, no style, no form control, no frame
+# and no raw-text element for a browser to re-interpret.
+_ALLOWED_TAGS = frozenset({
+    "a", "abbr", "b", "blockquote", "br", "caption", "cite", "code", "col", "colgroup", "dd",
+    "del", "details", "dfn", "div", "dl", "dt", "em", "figcaption", "figure", "h1", "h2", "h3",
+    "h4", "h5", "h6", "hr", "i", "img", "ins", "kbd", "li", "mark", "ol", "p", "pre", "q", "s",
+    "samp", "small", "span", "strong", "sub", "summary", "sup", "table", "tbody", "td", "tfoot",
+    "th", "thead", "tr", "u", "ul", "var",
+})
+_VOID_TAGS = frozenset({"br", "col", "hr", "img"})
+# Dropped with everything inside them. None of these is a void element, so each has an end tag;
+# one that is never closed drops the rest of the doc, which is the safe direction.
+_DROP_CONTENT_TAGS = frozenset({
+    "applet", "audio", "canvas", "frameset", "head", "iframe", "math", "noembed", "noframes",
+    "noscript", "object", "plaintext", "script", "select", "style", "svg", "template",
+    "textarea", "title", "video", "xmp",
+})
+_GLOBAL_ATTRS = frozenset({"class", "id", "title", "lang", "dir"})
+_TAG_ATTRS = {
+    "a": frozenset({"href", "name"}),
+    "img": frozenset({"src", "alt", "width", "height"}),
+    "td": frozenset({"colspan", "rowspan", "align"}),
+    "th": frozenset({"colspan", "rowspan", "align", "scope"}),
+    "ol": frozenset({"start", "type"}),
+    "col": frozenset({"span"}),
+    "colgroup": frozenset({"span"}),
+    "details": frozenset({"open"}),
+    "blockquote": frozenset({"cite"}),
+    "q": frozenset({"cite"}),
+    "del": frozenset({"cite", "datetime"}),
+    "ins": frozenset({"cite", "datetime"}),
+}
+_URL_ATTRS = frozenset({"href", "src", "cite"})
+_LINK_SCHEMES = frozenset({"http", "https", "mailto"})
+_IMAGE_DATA_RE = re.compile(r"^data:image/(?:png|gif|jpeg|webp);base64,[A-Za-z0-9+/=]*$")
+_URL_IGNORED_RE = re.compile(r"[\x00-\x20\x7f-\x9f\u2028\u2029]")
+
+
+def _safe_url(tag: str, attr: str, value: str) -> bool:
+    """True when ``value`` is a relative URL or uses a scheme allowed for this attribute."""
+    # Browsers skip whitespace and control characters when they read a scheme ("java\tscript:"),
+    # so the scheme is read from the value with those removed.
+    compact = _URL_IGNORED_RE.sub("", value)
+    if tag == "img" and attr == "src" and _IMAGE_DATA_RE.match(compact):
+        return True
+    head = re.split(r"[/?#]", compact, maxsplit=1)[0]
+    if ":" not in head:
+        return not compact.startswith("//") and "\\" not in compact  # relative; not scheme-relative
+    return head.split(":", 1)[0].lower() in _LINK_SCHEMES
+
+
+class _Sanitizer(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.out: list[str] = []
+        self._open: list[str] = []      # allowed elements written and not yet closed
+        self._dropping: list[str] = []  # open elements whose content is being dropped
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self._dropping:
+            if tag in _DROP_CONTENT_TAGS:
+                self._dropping.append(tag)
+            return
+        if tag in _DROP_CONTENT_TAGS:
+            self._dropping.append(tag)
+            return
+        if tag not in _ALLOWED_TAGS:
+            return
+        allowed = _GLOBAL_ATTRS | _TAG_ATTRS.get(tag, frozenset())
+        written: set[str] = set()
+        parts = [tag]
+        for name, value in attrs:
+            if name not in allowed or name in written:
+                continue
+            value = "" if value is None else value
+            if name in _URL_ATTRS and not _safe_url(tag, name, value):
+                continue
+            written.add(name)
+            parts.append(f'{name}="{html.escape(value, quote=True)}"')
+        if tag == "a" and "href" in written:
+            parts.append('rel="noopener noreferrer nofollow"')
+        self.out.append("<" + " ".join(parts) + ">")
+        if tag not in _VOID_TAGS:
+            self._open.append(tag)
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        # "<div/>" is a start tag to a browser, not a self-closed element.
+        self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag: str) -> None:
+        if self._dropping:
+            if tag in self._dropping:
+                while self._dropping.pop() != tag:
+                    pass
+            return
+        if tag in _VOID_TAGS or tag not in self._open:
+            return
+        while self._open:
+            closed = self._open.pop()
+            self.out.append(f"</{closed}>")
+            if closed == tag:
+                break
+
+    def handle_data(self, data: str) -> None:
+        if not self._dropping:
+            self.out.append(html.escape(data, quote=False))
+
+    # Comments, doctypes, processing instructions and CDATA markers are not written back.
+
+    def finish(self) -> str:
+        self.close()
+        while self._open:
+            self.out.append(f"</{self._open.pop()}>")
+        return "".join(self.out)
+
+
+def _sanitize_html(markup: str) -> str:
+    """Re-serialise untrusted doc markup from the allowlist. See the comment above."""
+    parser = _Sanitizer()
+    parser.feed(markup)
+    return parser.finish()
+
+
 def _render_markdown(text: str) -> str:
     return md_lib.markdown(
         text,
         extensions=["fenced_code", "tables", "toc", "codehilite", "sane_lists", "attr_list"],
     )
+
+
+def _render_doc(full: Path) -> str:
+    """The doc as sanitised HTML, ready to place inside a page or a PDF."""
+    text = full.read_text(encoding="utf-8", errors="replace")
+    rendered = _render_markdown(text) if full.suffix.lower() == ".md" else text
+    return _sanitize_html(rendered)
 
 
 PAGE_CSS = """
@@ -353,11 +527,7 @@ async def project_view(project: str) -> str:
 @app.get("/p/{project}/d/{doc_path:path}", response_class=HTMLResponse)
 async def doc_view(project: str, doc_path: str) -> str:
     full = _safe_path(project, doc_path)
-    text = full.read_text(encoding="utf-8", errors="replace")
-    if full.suffix.lower() == ".md":
-        rendered = _render_markdown(text)
-    else:  # .html
-        rendered = text
+    rendered = _render_doc(full)
     # project and doc_path come from the URL and are interpolated into HTML,
     # so they must be escaped: a path containing a quote or angle bracket
     # otherwise breaks out of the attribute and injects markup into the page.
@@ -380,17 +550,19 @@ async def doc_view(project: str, doc_path: str) -> str:
 @app.get("/p/{project}/raw/{doc_path:path}")
 async def doc_raw(project: str, doc_path: str) -> Response:
     full = _safe_path(project, doc_path)
-    return Response(content=full.read_bytes(), media_type="text/plain; charset=utf-8")
+    # text/plain with nosniff (security_headers) so a browser shows the source and never renders it;
+    # inline rather than attachment, because "View Raw" is meant to open in the tab.
+    return Response(
+        content=full.read_bytes(),
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition": "inline"},
+    )
 
 
 @app.get("/p/{project}/pdf/{doc_path:path}")
 async def doc_pdf(project: str, doc_path: str) -> Response:
     full = _safe_path(project, doc_path)
-    text = full.read_text(encoding="utf-8", errors="replace")
-    if full.suffix.lower() == ".md":
-        rendered = _render_markdown(text)
-    else:
-        rendered = text
+    rendered = _render_doc(full)
     e_name = html.escape(full.name, quote=True)
     e_project = html.escape(project, quote=True)
     e_doc_path = html.escape(doc_path, quote=True)

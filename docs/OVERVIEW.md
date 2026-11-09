@@ -73,7 +73,8 @@ by design. The app holds no state; it reads from the filesystem on every request
    results are de-duplicated and grouped by their top-level directory.
 3. **Rendering.** Markdown is converted to HTML using the `markdown` library with the
    `fenced_code`, `tables`, `toc`, `codehilite`, `sane_lists`, and `attr_list` extensions.
-   `.html` files are served as-is.
+   `.html` files skip the conversion. Either way the result is sanitised (scripts, styles, event
+   handlers, frames and form controls removed) before it is placed in the page.
 4. **PDF export.** The rendered HTML is wrapped in a print stylesheet (letter size, page
    numbers, running document-title header) and rendered to PDF by
    [WeasyPrint](https://weasyprint.org).
