@@ -3,6 +3,61 @@
 All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versioning](https://semver.org);
 `__version__` in `app.py` is the version source.
 
+## 0.2.5 — 2026-11-10
+
+Fixes from the 2026-11-10 org security review.
+
+### Changes that break existing setups
+
+- **`.html` docs are shown without their own styles and scripts.** The `<head>`, `<style>`,
+  `style` attributes, scripts, frames, `svg`, `math` and form controls of a doc are removed before
+  it is placed in the page or a PDF, so a doc that relied on them is unstyled and static. "View Raw"
+  and the file itself still give the original.
+- **Images hosted on another site no longer load in a page.** The page policy allows images only
+  from the portal itself or as base64 `data:image/` (PNG, GIF, JPEG, WebP); a remote image in a
+  doc shows as broken.
+- **A portal page cannot be framed**, and runs no script at all (`/docs` and `/redoc` excepted,
+  see below).
+
+### Security
+
+- Docs are sanitised before rendering (HTML view and PDF export). Markdown raw HTML, `attr_list`
+  attributes and `.html` docs were placed in the page as-is, so a script or event handler in any doc
+  under `DOCS_ROOT` ran in the portal's origin and could read every other doc. Doc markup is now
+  re-serialised from an allowlist of formatting elements: `script`, `style`, frames, `object`,
+  `svg`, `math`, form controls, event-handler and `style` attributes are removed, and links keep
+  only relative, `http:`, `https:` and `mailto:` URLs (`javascript:` and `data:` links are removed).
+- Every response carries `Content-Security-Policy`, `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`. Pages get `default-src 'none';
+  style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none';
+  frame-ancestors 'none'`. "View Raw" is served as `text/plain`, and raw and download responses
+  carry a sandboxing policy.
+
+### Known limitations
+
+- The sanitiser is the portal's own allowlist serialiser (standard library only), not a
+  browser-grade HTML parser; the script-free policy is sent as the second layer for that reason.
+- The FastAPI pages `/docs` and `/redoc` get only the framing restriction, because they load their
+  own script from a CDN. They show no doc content.
+- Any token holder can still read every file under `DOCS_ROOT`; point it only at trees you trust.
+
+### Tests
+
+- `tests/test_doc_sanitising.py`: hostile Markdown and HTML docs, `attr_list` attributes, the URL
+  rule, PDF export, and the headers on pages, raw, downloads and refusals.
+
+### CI
+
+- The CodeQL workflow first asks whether the repository is private. While it is (and the repository
+  variable `CODEQL_ON_PRIVATE` is not `true`) the analysis is skipped instead of failing at the
+  upload.
+
+### Documentation
+
+- ADMINISTRATOR ("Docs are rendered as untrusted content"), HOW-TO-USE and OVERVIEW describe the
+  sanitiser and the headers.
+- Repository links (SECURITY.md, INSTALL) point at the `BulletproofSoftwareAI` organization.
+
 ## 0.2.4 — 2026-11-04
 
 ### Tests
