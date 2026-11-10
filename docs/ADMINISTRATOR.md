@@ -99,11 +99,33 @@ that only for docs you trust, or run the process without outbound network access
 redirect) and for CVE-2026-106443 (arbitrary code execution via PostScript image processing). Keep the
 pin at 70.0 or newer.
 
-### Docs are rendered as trusted content
+### Docs are rendered as untrusted content
 
-Docs are rendered without sanitising: raw HTML in a Markdown file, and every `.html` file, is
-served as-is, so any script in a doc under `DOCS_ROOT` runs in the portal's origin and, with the
-token header present, can read every other doc. Point `DOCS_ROOT` only at trees you trust.
+A doc is sanitised before it is placed in a page or a PDF. Raw HTML in a Markdown file, attributes
+set with Markdown's `{: ... }` syntax, and every `.html` file are parsed and written back from an
+allowlist of formatting elements (headings, lists, tables, links, images, code, `details`):
+
+- `script`, `style`, `iframe`, `object`, `svg`, `math`, form controls and the whole `<head>` of an
+  `.html` doc are removed, with their content.
+- Event-handler attributes (`onerror`, `onclick`, ...) and `style` attributes are removed.
+- Links keep only relative, `http:`, `https:` and `mailto:` URLs; `javascript:` and `data:` links
+  are removed. Images keep relative, `http(s):` and base64 `data:image/` (PNG, GIF, JPEG, WebP).
+
+Every response also carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: no-referrer` and a `Content-Security-Policy`. Pages get
+`default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none';
+form-action 'none'; frame-ancestors 'none'`, so a browser runs no script at all on a portal page
+and loads no image from another host (a remote image in a doc shows as broken). "View Raw" is
+served as `text/plain` under a sandboxing policy, so the browser shows the source and never renders
+it. The FastAPI pages `/docs` and `/redoc` keep only the framing restriction, because they load
+their own script from a CDN; they show no doc content.
+
+Consequence for authors: an `.html` doc that relied on its own `<style>` or script is shown
+unstyled and static. Use "View Raw" or the file itself for the original.
+
+The sanitiser is the portal's own allowlist serialiser (standard library only), not a browser-grade
+HTML parser, which is why the script-free policy is sent as well. Pointing `DOCS_ROOT` only at
+trees you trust is still the first control: any token holder can read every file under it.
 
 ---
 
