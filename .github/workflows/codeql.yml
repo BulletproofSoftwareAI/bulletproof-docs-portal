@@ -25,7 +25,10 @@ permissions:
 jobs:
   gate:
     name: Code scanning availability
-    runs-on: ubuntu-latest
+    # Self-hosted when the repository variable BP_RUNNER_LINUX is set, GitHub-hosted when it is
+    # not (no sudo needed here). The analysis job below stays GitHub-hosted: it only runs once the
+    # repository is public, where GitHub-hosted minutes are free.
+    runs-on: ${{ vars.BP_RUNNER_LINUX || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       enabled: ${{ steps.check.outputs.enabled }}
