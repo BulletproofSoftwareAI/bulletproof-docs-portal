@@ -48,7 +48,7 @@ def _pdf(client, rel: str):
 
 @pytest.mark.parametrize("name,body", [
     ("fetch-md.md", '# t\n\n<img src="{url}/md-img">\n'),
-    ("fetch-txt.txt", '<img src="{url}/txt-img"><link rel="stylesheet" href="{url}/txt-css">'),
+    ("fetch-html.html", '<img src="{url}/html-img"><link rel="stylesheet" href="{url}/html-css">'),
 ])
 def test_pdf_export_makes_no_outbound_request(client, docs_tree: Path, catcher, name, body):
     url, hits = catcher
