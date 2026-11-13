@@ -201,6 +201,10 @@ def _safe_path(project: str, doc_path: str) -> Path:
     full = _contained(project_dir, doc_path)
     if not os.path.isfile(full):
         raise HTTPException(status_code=404, detail="doc not found")
+    # Only the docs the project page lists are served: any other file under the project (source,
+    # data, Markdown outside the include patterns) is not a doc.
+    if not any(rel == Path(doc_path) for rel, _ in _list_docs_in(project_dir)):
+        raise HTTPException(status_code=404, detail="doc not found")
     return Path(full)
 
 
