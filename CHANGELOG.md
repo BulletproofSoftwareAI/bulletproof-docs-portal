@@ -3,6 +3,43 @@
 All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versioning](https://semver.org);
 `__version__` in `app.py` is the version source.
 
+## 0.2.6 — 2026-11-14
+
+Fix for row 1 of the 2026-11-13 Low-findings triage, and a CI change.
+
+### Changes that break existing setups
+
+- **A URL for a file that is not in the project's tree now answers 404.** For example
+  `/p/<project>/raw/src/NOTES.md`, `/p/<project>/raw/setup.py`, `/p/<project>/d/page.html` (`.html`
+  is listed only under `docs/`), or a `README.md` inside `node_modules`, `dist`, `build` or a
+  virtualenv. Every link the project page shows still opens, and the ZIP is unchanged.
+- **A relative link inside a doc that points at an unlisted file leads to 404** instead of the
+  file's text (a `.txt`, an image, Markdown outside the include patterns).
+- **The path must match the listing's spelling exactly**, so on a case-insensitive filesystem
+  `README.MD` no longer opens `README.md`.
+- **Each doc request runs the same glob the project page runs** (including `**/README.md`), so a
+  request for one doc in a very large project costs as much as loading that project's page.
+
+### Security
+
+- Triage row 1: the doc, raw and PDF routes serve only listed docs. `/p/{project}/d/…`, `/raw/…`
+  and `/pdf/…` served any non-dot file under a project, not only the docs the project page lists.
+  The requested path must now be one the listing yields for the project: a `.md` or `.html` file
+  matching `INCLUDE_PATTERNS`, outside `EXCLUDE_DIRS`. Anything else is 404 `doc not found`.
+
+### Tests
+
+- `tests/test_listed_docs_only.py`: unlisted and listed files on each of the three routes, the
+  listing itself, and a missing file.
+- `test_pdf_export_makes_no_outbound_request` exports `docs/fetch-html.html` instead of
+  `docs/fetch-txt.txt`, a file the portal never listed; it takes the same branch.
+
+### CI
+
+- The `ci` job and the CodeQL `gate` job run on the self-hosted runner when the repository
+  variables `BP_RUNNER_LINUX_SUDO` and `BP_RUNNER_LINUX` are set, and GitHub-hosted when they are
+  not. CodeQL `analyze` stays GitHub-hosted.
+
 ## 0.2.5 — 2026-11-10
 
 Fixes from the 2026-11-10 org security review.
