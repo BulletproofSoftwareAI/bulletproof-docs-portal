@@ -18,6 +18,13 @@ Links that honour an installer-set base path.
   `/p/...` and `/healthz` at its own root. Unset or empty, every page is byte-for-byte as in
   v0.2.6.
 
+### Fixed
+
+- **A project or document segment with one final newline is refused** (400). The segment check
+  used `match` with a `$` anchor, which lets a final `\n` through; it now uses `fullmatch`, in the
+  request check and in the project listing. No file outside the listed docs was reachable before.
+- **`DOCS_ROOT` in the page header is HTML-escaped**, like every other value the portal writes.
+
 ### Changes that break existing setups
 
 - **A value outside the base path rule stops the start** (see Security). Unset is fine.

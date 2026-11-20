@@ -277,7 +277,8 @@ async def security_headers(request: Request, call_next):
     return response
 
 
-_SEGMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+# Used with fullmatch: a "$" anchor with match() would let one final "\n" through.
+_SEGMENT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
 def _validate_segments(value: str, *, allow_slash: bool) -> str:
@@ -294,7 +295,7 @@ def _validate_segments(value: str, *, allow_slash: bool) -> str:
         raise HTTPException(status_code=400, detail="invalid path")
     parts = value.split("/") if allow_slash else [value]
     for part in parts:
-        if not _SEGMENT_RE.match(part) or part == ".." or part == ".":
+        if not _SEGMENT_RE.fullmatch(part) or part == ".." or part == ".":
             raise HTTPException(status_code=400, detail="invalid path")
     return "/".join(parts)
 
@@ -345,7 +346,7 @@ def _list_projects() -> list[dict]:
             continue
         # A name /p/<name> would refuse (quotes, angle brackets, spaces...) cannot be opened, so it
         # is not listed; this also keeps raw markup out of the index.
-        if not _SEGMENT_RE.match(entry.name):
+        if not _SEGMENT_RE.fullmatch(entry.name):
             continue
         doc_count = sum(1 for _ in _list_docs_in(entry))
         if doc_count == 0:
@@ -592,7 +593,7 @@ def _page(title: str, body: str, crumbs: str = "") -> str:
 <style>{PAGE_CSS}</style>
 </head><body>
 <header><h1><a href="{_e_base()}/">📚 Docs Portal</a></h1>
-<small style="opacity:.7">root: {DOCS_ROOT}</small></header>
+<small style="opacity:.7">root: {html.escape(str(DOCS_ROOT), quote=True)}</small></header>
 <div class="container">
 {crumbs}
 {body}
