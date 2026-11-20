@@ -54,7 +54,8 @@ DOCS_ROOT=/path/to/projects .venv/bin/uvicorn app:app --host 127.0.0.1 --port 80
 empty, or start with `/`, not end with `/`, be at most 200 characters, and each `/`-separated
 segment must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`: no `.` or `..` segment, no empty segment (`//`),
 no `\`, `%`, `?`, `#`, scheme, host, whitespace or control character. Any other value stops the
-start with an error naming the rule.
+start with an error naming the rule. uvicorn's `--root-path` is not supported together with it (or instead of it): use
+`DOCS_BASE_PATH`.
 
 ## Native deps for PDF export
 

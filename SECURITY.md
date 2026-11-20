@@ -53,6 +53,18 @@ already-validated project and document segments; the trailing-slash redirect car
 from the request (no host, no query string). A request that can change a URL the portal writes is
 in scope for a report.
 
+Known limits of the base path (the 0.2.7 security review, all Low):
+
+- On `/docs` and `/redoc` the base path goes into FastAPI's own page, inside a JavaScript string
+  and an attribute, and it also goes into the redirect `Location` header. These places are not
+  escaped for their context. The start rule alone keeps them safe, because it leaves only letters,
+  digits, `.`, `_`, `-` and `/`. Loosening the rule needs escaping in all three places and a test.
+- uvicorn's `--root-path` is not supported. With it, a redirect `Location` would carry the root
+  path after the base path. It would still be a path on this site, never another host.
+- The OpenAPI document has no `servers` entry, so the "Try it out" button on `/docs` sends requests
+  to the host's root, outside the base path. No credential goes with them: the schema declares no
+  security scheme.
+
 ## Scope Notes
 
 - Vulnerabilities in third-party dependencies with an existing public CVE are
