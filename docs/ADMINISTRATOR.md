@@ -136,7 +136,7 @@ trees you trust is still the first control: any token holder can read every file
 
 ```bash
 curl -s http://127.0.0.1:8090/healthz
-# {"status":"ok","version":"0.2.6"}
+# {"status":"ok","version":"0.2.7"}
 ```
 
 Use this as your liveness/readiness probe. A non-200 or a connection error means the

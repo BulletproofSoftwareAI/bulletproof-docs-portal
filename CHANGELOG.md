@@ -3,6 +3,58 @@
 All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versioning](https://semver.org);
 `__version__` in `app.py` is the version source.
 
+## 0.2.7 — 2026-11-20
+
+Links that honour an installer-set base path.
+
+### Added
+
+- **`DOCS_BASE_PATH`**, a path prefix put in front of every URL the portal writes, for a reverse
+  proxy that serves the portal under a prefix and strips it before the app (for example Caddy at
+  `/api/docs-portal/`). v0.2.6 wrote absolute links (`href="/"`, `href="/p/..."`), so behind such a
+  proxy every click left the portal. The prefix now leads the header link, the crumbs, the project
+  list, the doc links, the PDF, raw and ZIP buttons, the `Location` of the trailing-slash redirect,
+  and the openapi.json and OAuth2 redirect URLs on `/docs` and `/redoc`. The app still serves `/`,
+  `/p/...` and `/healthz` at its own root. Unset or empty, every page is byte-for-byte as in
+  v0.2.6.
+
+### Changes that break existing setups
+
+- **A value outside the base path rule stops the start** (see Security). Unset is fine.
+- **The trailing-slash redirect's `Location` is a path, not an absolute URL.** `/p/<project>/`
+  still answers 307 to `/p/<project>`, but the header is now `/p/<project>` (after the base path)
+  instead of `http://<Host>/p/<project>`; a browser lands on the same page. The query string is no
+  longer carried over, and a path that is not plain segments (for example `/p/a%20b/`) answers 404
+  instead of a redirect to a URL that answered 400.
+- **`/docs` and `/redoc` take the openapi.json URL from `DOCS_BASE_PATH`**, not from an ASGI
+  `root_path` (uvicorn `--root-path`). Their HTML is otherwise FastAPI's own.
+
+### Security
+
+- The base path comes from configuration only: `DOCS_BASE_PATH`, read once at start. No request
+  header (`X-Forwarded-Prefix` or any other `X-Forwarded-*`, `Forwarded`, `Host`) and no ASGI
+  `root_path` changes a URL the portal writes. The value must be empty, or start with `/`, not end
+  with `/`, be at most 200 characters, with each segment matching `^[A-Za-z0-9][A-Za-z0-9._-]*$`;
+  anything else stops the start with an error that repeats the value only when it is short. It is
+  HTML-escaped in pages as well. The rule is in README.md and SECURITY.md.
+- Starlette's `redirect_slashes` built the redirect `Location` from the request's `Host` header and
+  query string. The portal now writes it itself: the base path plus the request path with the
+  trailing `/` removed (or added), only when that path is plain segments.
+- PDF export is unchanged: rendered without a `base_url` and with the refusing fetcher, so a base
+  path adds nothing the fetcher is offered.
+- Unchanged: the token check, the CSP and security headers, the listed-docs rule, the sanitiser,
+  and path validation.
+
+### Tests
+
+- Every test that uses the `client` fixtures runs twice, without a base path and with
+  `/api/docs-portal`.
+- `tests/test_base_path.py`: the links on every page (equal to v0.2.6 without a base path, all
+  prefixed with one), a crawl through the links behind a stripped prefix, the redirects, request
+  headers that must change nothing, each refused value, `/docs` and `/redoc` against FastAPI's own
+  pages, and PDF export with a base path (made, nothing fetched, the same WeasyPrint input).
+- `tests/test_version.py` also checks the version in the `/healthz` examples in `docs/`.
+
 ## 0.2.6 — 2026-11-14
 
 Fix for row 1 of the 2026-11-13 Low-findings triage, and a CI change.
