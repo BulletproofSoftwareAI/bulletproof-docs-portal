@@ -83,6 +83,21 @@ tests twice: without `DOCS_BASE_PATH` and with `/api/docs-portal`.
 .venv/bin/python -m pytest -q
 ```
 
+## Place in the Bulletproof suite
+
+The docs portal is a component of release one (in progress) of
+[bulletproofsoftware](https://github.com/BulletproofSoftwareAI/bulletproofsoftware), which
+runs the Bulletproof tools as one Docker Compose stack. Release one is not published.
+
+- `components.lock` there pins this repository at tag `v0.2.6`
+  (`07d36d1ac966402e884d22e7a34fb3916123dbf0`), for the `python-services` image.
+- `main` here is one commit ahead of that pin: `v0.2.7`, which adds `DOCS_BASE_PATH`
+  ([Changelog](CHANGELOG.md)). The stack runs the pinned `v0.2.6` until its lock moves.
+- In the stack the portal runs in its own `docs-portal` container with `DOCS_ROOT=/work`, the
+  stack's work volume mounted read-only, and `DOCS_PORTAL_PDF_FETCH` left unset. Its token is
+  read from a secret file. The stack's front door serves it under `/api/docs-portal/`,
+  stripping the prefix, and asks for the admin's session before passing a request on.
+
 ## Documentation
 
 - [Overview](docs/OVERVIEW.md) — what it is and how it works
