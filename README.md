@@ -47,6 +47,15 @@ DOCS_ROOT=/path/to/projects .venv/bin/uvicorn app:app --host 127.0.0.1 --port 80
 | `DOCS_ROOT` | `~/Code` | Directory whose immediate subdirectories are the projects. |
 | `DOCS_PORTAL_TOKEN` | unset (portal refuses requests) | Shared secret every request except `/healthz` must present. |
 | `DOCS_PORTAL_PDF_FETCH` | unset (no fetching) | `1` lets PDF export fetch the URLs a doc references; unset, external images and stylesheets, and inline `data:` images, are left out of PDFs. |
+| `DOCS_BASE_PATH` | unset (links start at `/`) | Path prefix put in front of every link and redirect the portal writes, for a reverse proxy that serves it under that prefix and strips the prefix before the app (for example `/api/docs-portal`). The app still serves `/`, `/p/...` and `/healthz` at its own root. |
+
+`DOCS_BASE_PATH` is read once at start, from the environment only: no request header
+(`X-Forwarded-Prefix` or any other `X-Forwarded-*`, `Forwarded`, `Host`) changes it. It must be
+empty, or start with `/`, not end with `/`, be at most 200 characters, and each `/`-separated
+segment must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`: no `.` or `..` segment, no empty segment (`//`),
+no `\`, `%`, `?`, `#`, scheme, host, whitespace or control character. Any other value stops the
+start with an error naming the rule. uvicorn's `--root-path` is not supported together with it (or instead of it): use
+`DOCS_BASE_PATH`.
 
 ## Native deps for PDF export
 
@@ -66,7 +75,8 @@ sudo apt-get install libcairo2 libpango-1.0-0 libpangoft2-1.0-0 libgdk-pixbuf-2.
 
 The suite covers the access guards (503 without `DOCS_PORTAL_TOKEN`, 401 for a missing or wrong token,
 200 with it, 400 for `..` traversal and for a symlink that leaves `DOCS_ROOT`) and PDF export (output, no outbound fetch, the exact `1` opt-in, header escaping), so it
-needs the native libraries above. It builds its own throwaway `DOCS_ROOT` and token.
+needs the native libraries above. It builds its own throwaway `DOCS_ROOT` and token, and runs the
+tests twice: without `DOCS_BASE_PATH` and with `/api/docs-portal`.
 
 ```bash
 .venv/bin/pip install -r requirements-dev.txt

@@ -107,6 +107,7 @@ The app is configured entirely through environment variables:
 |----------|---------|--------|
 | `DOCS_ROOT` | `~/Code` | The directory whose immediate subdirectories are treated as projects. Resolved to an absolute path at startup. |
 | `DOCS_PORTAL_TOKEN` | unset | Shared secret every request except `/healthz` must present (`Authorization: Bearer <token>` or `X-Docs-Token`). Unset, the portal answers 503 (fails closed). |
+| `DOCS_BASE_PATH` | unset | Path prefix in front of every URL the portal writes, for a reverse proxy that serves it under that prefix and strips it (e.g. `/api/docs-portal`). Read once at startup, never from a request; a value outside the rule in [SECURITY.md](../SECURITY.md#the-base-path-rule) stops the start. |
 
 > **Note on include patterns:** the include patterns are a fixed list
 > (`INCLUDE_PATTERNS`) defined in the source. Treat the glob set as fixed unless

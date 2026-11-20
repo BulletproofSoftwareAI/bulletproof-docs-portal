@@ -10,6 +10,7 @@ Run:
 
 Configure via env:
     DOCS_ROOT — directory to scan (default: ~/Code)
+    DOCS_BASE_PATH — path prefix for the URLs the portal writes (default: none)
 """
 
 from __future__ import annotations
@@ -25,11 +26,17 @@ from pathlib import Path
 
 import markdown as md_lib
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.openapi.docs import (
+    get_redoc_html,
+    get_swagger_ui_html,
+    get_swagger_ui_oauth2_redirect_html,
+)
 from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse
+from starlette.routing import Match
 from weasyprint import HTML
 from weasyprint.urls import URLFetcher
 
-__version__ = "0.2.6"  # the version source; CHANGELOG.md follows it
+__version__ = "0.2.7"  # the version source; CHANGELOG.md follows it
 
 # PDF export renders only the document itself. WeasyPrint's default fetcher follows every
 # http(s):// and file:// reference in the HTML, so a doc could make the portal request internal
@@ -63,11 +70,134 @@ INCLUDE_PATTERNS = [
 ]
 EXCLUDE_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", "dist", "build"}
 
+# Base path.
+#
+# A reverse proxy can serve the portal under a path prefix and strip that prefix before passing the
+# request on (for example /api/docs-portal/ -> /). The app still serves /, /p/... and /healthz at its
+# own root; DOCS_BASE_PATH is put in front of every URL the portal writes (links, the Location of
+# its redirects, the API pages' openapi.json URL) so a browser stays behind the proxy.
+#
+# It comes from configuration only, read once at start, and never from a request: no
+# X-Forwarded-Prefix or other X-Forwarded-* header, no Host, no ASGI root_path. Empty (the default)
+# writes the same URLs as before. Otherwise it must start with "/", must not end with "/", be at
+# most 200 characters, and each segment must match _BASE_SEGMENT_RE, which leaves no ".", "..",
+# empty segment, "\", "%", "?", "#", ":", scheme, host, whitespace or control character. Any other
+# value stops the start.
+_BASE_PATH_MAX = 200
+_BASE_SEGMENT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # used with fullmatch
+_BASE_PATH_RULE = (
+    "it must be empty, or start with '/', not end with '/', be at most "
+    f"{_BASE_PATH_MAX} characters, and each '/'-separated segment must be letters, digits, '.', "
+    "'_' or '-', starting with a letter or digit (for example /api/docs-portal)"
+)
+
+
+def _base_path_problem(value: str) -> str:
+    """Why ``value`` cannot be the base path, or "" when it can."""
+    if value == "":
+        return ""
+    if len(value) > _BASE_PATH_MAX:
+        return f"is longer than {_BASE_PATH_MAX} characters"
+    if not value.startswith("/"):
+        return "does not start with '/'"
+    if value.endswith("/"):
+        return "ends with '/'"
+    for segment in value[1:].split("/"):
+        if segment == "":
+            return "has an empty segment ('//')"
+        if segment in (".", ".."):
+            return "has a '.' or '..' segment"
+        if not _BASE_SEGMENT_RE.fullmatch(segment):
+            return "has a segment with a character other than letters, digits, '.', '_' and '-'"
+    return ""
+
+
+def _base_path_from_env() -> str:
+    value = os.environ.get("DOCS_BASE_PATH", "")
+    problem = _base_path_problem(value)
+    if problem:
+        # Show a short value (ascii() escapes control characters); never repeat a long one.
+        shown = ascii(value) if len(value) <= 64 else f"a value of {len(value)} characters"
+        raise RuntimeError(
+            f"docs-portal refuses to start: DOCS_BASE_PATH {problem} (got {shown}); "
+            f"{_BASE_PATH_RULE}."
+        )
+    return value
+
+
+DOCS_BASE_PATH = _base_path_from_env()
+
+
+def _e_base() -> str:
+    """The base path as it goes into HTML: validated at start, and escaped here anyway."""
+    return html.escape(DOCS_BASE_PATH, quote=True)
+
+
 app = FastAPI(
     title="Docs Portal",
     description="Browse and PDF-export project documentation",
     version=__version__,
+    # The API pages and the trailing-slash redirect write URLs, so the portal writes them itself
+    # (below) with the base path; the paths they answer on are the same as FastAPI's defaults.
+    docs_url=None,
+    redoc_url=None,
+    redirect_slashes=False,
 )
+
+
+@app.get("/docs", include_in_schema=False)
+async def swagger_ui_html() -> HTMLResponse:
+    return get_swagger_ui_html(
+        openapi_url=DOCS_BASE_PATH + app.openapi_url,
+        title=f"{app.title} - Swagger UI",
+        oauth2_redirect_url=DOCS_BASE_PATH + app.swagger_ui_oauth2_redirect_url,
+    )
+
+
+@app.get(app.swagger_ui_oauth2_redirect_url, include_in_schema=False)
+async def swagger_ui_redirect() -> HTMLResponse:
+    return get_swagger_ui_oauth2_redirect_html()
+
+
+@app.get("/redoc", include_in_schema=False)
+async def redoc_html() -> HTMLResponse:
+    return get_redoc_html(openapi_url=DOCS_BASE_PATH + app.openapi_url, title=f"{app.title} - ReDoc")
+
+
+def _plain_path(path: str) -> bool:
+    """True when ``path`` is "/" followed by plain segments, optionally with one trailing "/"."""
+    if not path.startswith("/"):
+        return False
+    segments = path[1:].split("/")
+    if segments[-1] == "":
+        segments.pop()
+    return bool(segments) and all(
+        _BASE_SEGMENT_RE.fullmatch(s) and s not in (".", "..") for s in segments
+    )
+
+
+async def _slash_redirect_or_not_found(scope, receive, send) -> None:
+    """Router fallback: Starlette's redirect_slashes, with a Location the portal writes itself.
+
+    Starlette redirects a path that matches no route to the same path with the trailing "/" removed
+    (or added) when that one matches, and builds the Location from the request's Host and query
+    string. Here the Location is the base path plus the new path, and nothing else from the request;
+    a path made of anything but plain segments is not redirected.
+    """
+    path = scope["path"]
+    if scope["type"] == "http" and path != "/":
+        target = path.rstrip("/") if path.endswith("/") else path + "/"
+        if _plain_path(target):
+            target_scope = dict(scope, path=target)
+            for route in app.router.routes:
+                match, _child = route.matches(target_scope)
+                if match != Match.NONE:
+                    await RedirectResponse(url=DOCS_BASE_PATH + target)(scope, receive, send)
+                    return
+    await app.router.not_found(scope, receive, send)
+
+
+app.router.default = _slash_redirect_or_not_found
 
 # Shared-secret gate.
 #
@@ -147,7 +277,8 @@ async def security_headers(request: Request, call_next):
     return response
 
 
-_SEGMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+# Used with fullmatch: a "$" anchor with match() would let one final "\n" through.
+_SEGMENT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
 def _validate_segments(value: str, *, allow_slash: bool) -> str:
@@ -164,7 +295,7 @@ def _validate_segments(value: str, *, allow_slash: bool) -> str:
         raise HTTPException(status_code=400, detail="invalid path")
     parts = value.split("/") if allow_slash else [value]
     for part in parts:
-        if not _SEGMENT_RE.match(part) or part == ".." or part == ".":
+        if not _SEGMENT_RE.fullmatch(part) or part == ".." or part == ".":
             raise HTTPException(status_code=400, detail="invalid path")
     return "/".join(parts)
 
@@ -215,7 +346,7 @@ def _list_projects() -> list[dict]:
             continue
         # A name /p/<name> would refuse (quotes, angle brackets, spaces...) cannot be opened, so it
         # is not listed; this also keeps raw markup out of the index.
-        if not _SEGMENT_RE.match(entry.name):
+        if not _SEGMENT_RE.fullmatch(entry.name):
             continue
         doc_count = sum(1 for _ in _list_docs_in(entry))
         if doc_count == 0:
@@ -461,8 +592,8 @@ def _page(title: str, body: str, crumbs: str = "") -> str:
 <title>{safe_title} — Docs Portal</title>
 <style>{PAGE_CSS}</style>
 </head><body>
-<header><h1><a href="/">📚 Docs Portal</a></h1>
-<small style="opacity:.7">root: {DOCS_ROOT}</small></header>
+<header><h1><a href="{_e_base()}/">📚 Docs Portal</a></h1>
+<small style="opacity:.7">root: {html.escape(str(DOCS_ROOT), quote=True)}</small></header>
 <div class="container">
 {crumbs}
 {body}
@@ -473,7 +604,7 @@ def _page(title: str, body: str, crumbs: str = "") -> str:
 async def index() -> str:
     projects = _list_projects()
     items = "\n".join(
-        f'<a class="proj-link" href="/p/{html.escape(p["name"], quote=True)}">'
+        f'<a class="proj-link" href="{_e_base()}/p/{html.escape(p["name"], quote=True)}">'
         f'<span class="proj-name">{html.escape(p["name"], quote=True)}</span>'
         f'<span class="proj-meta">{p["doc_count"]} docs</span></a>'
         for p in projects
@@ -493,7 +624,7 @@ async def project_view(project: str) -> str:
     docs = sorted(_list_docs_in(project_dir), key=lambda x: str(x[0]))
     if not docs:
         body = '<div class="card"><p>No documentation files in this project.</p></div>'
-        return _page(project, body, f'<div class="crumbs"><a href="/">📚 Projects</a> / {safe_project}</div>')
+        return _page(project, body, f'<div class="crumbs"><a href="{_e_base()}/">📚 Projects</a> / {safe_project}</div>')
 
     # Group by top-level directory
     grouped: dict[str, list[Path]] = {}
@@ -506,7 +637,7 @@ async def project_view(project: str) -> str:
     for group in sorted(grouped.keys()):
         entries = sorted(grouped[group], key=str)
         links = "\n".join(
-            f'<a href="/p/{safe_project}/d/{html.escape(str(rel), quote=True)}">'
+            f'<a href="{_e_base()}/p/{safe_project}/d/{html.escape(str(rel), quote=True)}">'
             f'{html.escape(rel.name, quote=True)}</a>'
             for rel in entries
         )
@@ -520,11 +651,11 @@ async def project_view(project: str) -> str:
 
     toolbar = (
         f'<div class="toolbar">'
-        f'<a class="btn btn-secondary" href="/p/{safe_project}/zip">⬇ Download All as ZIP</a>'
+        f'<a class="btn btn-secondary" href="{_e_base()}/p/{safe_project}/zip">⬇ Download All as ZIP</a>'
         f'<span style="color:#6b7280">{len(docs)} document(s)</span></div>'
     )
     body = f'<div class="card">{toolbar}{tree}</div>'
-    crumbs = f'<div class="crumbs"><a href="/">📚 Projects</a> / {safe_project}</div>'
+    crumbs = f'<div class="crumbs"><a href="{_e_base()}/">📚 Projects</a> / {safe_project}</div>'
     return _page(project, body, crumbs)
 
 
@@ -539,14 +670,14 @@ async def doc_view(project: str, doc_path: str) -> str:
     e_doc_path = html.escape(doc_path, quote=True)
     toolbar = (
         f'<div class="toolbar">'
-        f'<a class="btn" href="/p/{e_project}/pdf/{e_doc_path}">⬇ Download PDF</a>'
-        f'<a class="btn btn-secondary" href="/p/{e_project}/raw/{e_doc_path}">View Raw</a>'
+        f'<a class="btn" href="{_e_base()}/p/{e_project}/pdf/{e_doc_path}">⬇ Download PDF</a>'
+        f'<a class="btn btn-secondary" href="{_e_base()}/p/{e_project}/raw/{e_doc_path}">View Raw</a>'
         f'</div>'
     )
     body = f'<div class="card">{toolbar}<div class="content">{rendered}</div></div>'
     crumbs = (
-        f'<div class="crumbs"><a href="/">📚 Projects</a> / '
-        f'<a href="/p/{e_project}">{e_project}</a> / {e_doc_path}</div>'
+        f'<div class="crumbs"><a href="{_e_base()}/">📚 Projects</a> / '
+        f'<a href="{_e_base()}/p/{e_project}">{e_project}</a> / {e_doc_path}</div>'
     )
     return _page(full.name, body, crumbs)
 
@@ -581,6 +712,8 @@ Project: {e_project} · Path: {e_doc_path} · Generated by docs-portal
 {rendered}
 </body></html>"""
     fetcher = None if PDF_FETCH else _NO_FETCH
+    # The PDF has no portal link, and DOCS_BASE_PATH is deliberately not a base_url here: the
+    # document is rendered without one, so the base path changes nothing the fetcher is offered.
     pdf_bytes = HTML(string=pdf_html, url_fetcher=fetcher).write_pdf()
     safe_name = re.sub(r"[^\w.-]+", "_", full.stem) + ".pdf"
     return Response(
