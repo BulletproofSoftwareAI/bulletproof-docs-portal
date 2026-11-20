@@ -24,13 +24,13 @@ def hostile_root(docs_tree: Path) -> Path:
 
 
 @pytest.mark.parametrize("name", HOSTILE)
-def test_index_does_not_emit_a_raw_hostile_project_name(hostile_root, client, name):
+def test_index_does_not_emit_a_raw_hostile_project_name(hostile_root, client, base_path, name):
     r = client.get("/", headers=AUTH)
     assert r.status_code == 200
     assert name not in r.text
     assert "<img" not in r.text
     # The safe project is still listed.
-    assert 'href="/p/proj-a"' in r.text
+    assert f'href="{base_path}/p/proj-a"' in r.text
 
 
 def test_index_skips_names_the_project_route_refuses(hostile_root, client):

@@ -1,7 +1,8 @@
 """Shared fixtures: a throwaway DOCS_ROOT and a freshly imported app.
 
-app.py reads DOCS_ROOT and DOCS_PORTAL_TOKEN when it is imported, so every test gets its own import
-with the environment it needs.
+app.py reads DOCS_ROOT, DOCS_PORTAL_TOKEN and DOCS_BASE_PATH when it is imported, so every test gets
+its own import with the environment it needs. Every test that uses `client` or `client_no_token`
+runs twice: once without a base path and once with BASE_PATH.
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ if str(REPO_ROOT) not in sys.path:
 # A fresh random token for each test run; nothing is stored in the repository.
 TOKEN = secrets.token_hex(24)
 CANARY = "CANARY-outside-docs-root-7f3a"
+# The prefix the bulletproofsoftware stack serves the portal under.
+BASE_PATH = "/api/docs-portal"
 
 
 @pytest.fixture()
@@ -46,27 +49,38 @@ def docs_tree(tmp_path: Path) -> Path:
     return root
 
 
-def _load_app(monkeypatch: pytest.MonkeyPatch, root: Path, token: str | None):
+def _load_app(monkeypatch: pytest.MonkeyPatch, root: Path, token: str | None, base_path: str = ""):
+    """Import app with this environment. An empty base_path leaves DOCS_BASE_PATH unset."""
     monkeypatch.setenv("DOCS_ROOT", str(root))
     if token is None:
         monkeypatch.delenv("DOCS_PORTAL_TOKEN", raising=False)
     else:
         monkeypatch.setenv("DOCS_PORTAL_TOKEN", token)
+    if base_path:
+        monkeypatch.setenv("DOCS_BASE_PATH", base_path)
+    else:
+        monkeypatch.delenv("DOCS_BASE_PATH", raising=False)
     sys.modules.pop("app", None)
     return importlib.import_module("app").app
 
 
+@pytest.fixture(params=["", BASE_PATH], ids=["no-base-path", "base-path"])
+def base_path(request: pytest.FixtureRequest) -> str:
+    """The DOCS_BASE_PATH the `client` fixtures start the app with."""
+    return request.param
+
+
 @pytest.fixture()
-def client(monkeypatch: pytest.MonkeyPatch, docs_tree: Path):
-    """Client for an app configured with TOKEN."""
-    with TestClient(_load_app(monkeypatch, docs_tree, TOKEN)) as c:
+def client(monkeypatch: pytest.MonkeyPatch, docs_tree: Path, base_path: str):
+    """Client for an app configured with TOKEN and base_path."""
+    with TestClient(_load_app(monkeypatch, docs_tree, TOKEN, base_path)) as c:
         yield c
     sys.modules.pop("app", None)
 
 
 @pytest.fixture()
-def client_no_token(monkeypatch: pytest.MonkeyPatch, docs_tree: Path):
+def client_no_token(monkeypatch: pytest.MonkeyPatch, docs_tree: Path, base_path: str):
     """Client for an app started without DOCS_PORTAL_TOKEN."""
-    with TestClient(_load_app(monkeypatch, docs_tree, None)) as c:
+    with TestClient(_load_app(monkeypatch, docs_tree, None, base_path)) as c:
         yield c
     sys.modules.pop("app", None)
