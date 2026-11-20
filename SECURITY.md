@@ -35,6 +35,24 @@ We support coordinated vulnerability disclosure and will credit reporters in
 release notes unless anonymity is requested. We will not pursue legal action
 against researchers acting in good faith under this policy.
 
+## The base path rule
+
+`DOCS_BASE_PATH` is the only source of the prefix the portal writes in front of its links and its
+redirect `Location`. It is read once at start from the environment. No request changes it: not
+`X-Forwarded-Prefix` or any other `X-Forwarded-*` header, not `Forwarded`, not `Host`, and the app
+takes no ASGI `root_path`.
+
+At start the value must be empty, or start with `/`, not end with `/`, be at most 200 characters,
+and each `/`-separated segment must match `^[A-Za-z0-9][A-Za-z0-9._-]*$` (the whole segment). That
+leaves no `.` or `..` segment, no empty segment (`//`), no `\`, `%`, `?`, `#` or `:`, no scheme, no
+host, and no whitespace or control character. Any other value stops the start; the error repeats
+the value only when it is 64 characters or fewer, escaped.
+
+In pages the value is HTML-escaped as well. A URL the portal writes holds only the base path and the
+already-validated project and document segments; the trailing-slash redirect carries nothing else
+from the request (no host, no query string). A request that can change a URL the portal writes is
+in scope for a report.
+
 ## Scope Notes
 
 - Vulnerabilities in third-party dependencies with an existing public CVE are

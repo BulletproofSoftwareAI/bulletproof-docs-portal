@@ -14,6 +14,7 @@ tiny — one FastAPI file, no database, no writes — so "administration" is mos
 | `DOCS_ROOT` | `~/Code` | Absolute directory whose immediate subdirectories are the "projects". Resolved once at startup. |
 | `DOCS_PORTAL_TOKEN` | unset | Shared secret every request except `/healthz` must present (`Authorization: Bearer <token>` or `X-Docs-Token`), compared in constant time. Unset, the portal answers 503 to everything but `/healthz`. |
 | `DOCS_PORTAL_PDF_FETCH` | unset | Only the exact value `1` lets PDF export fetch the `http(s)://` and `file://` URLs a doc references (WeasyPrint's default fetcher). Unset, PDF export refuses every external reference, so a doc's remote images, and its inline `data:` images, are left out of its PDF. |
+| `DOCS_BASE_PATH` | unset | Path prefix in front of every URL the portal writes (page links, the trailing-slash redirect's `Location`, the openapi.json URL on `/docs` and `/redoc`), for a reverse proxy that serves the portal under it and strips it, e.g. Caddy `handle_path /api/docs-portal/*` with `DOCS_BASE_PATH=/api/docs-portal`. Read once at startup, never from a request header. Empty, or `/` plus segments matching `^[A-Za-z0-9][A-Za-z0-9._-]*$`, no trailing `/`, at most 200 characters; any other value stops the start ([SECURITY.md](../SECURITY.md#the-base-path-rule)). |
 
 Everything else — the include glob patterns (`INCLUDE_PATTERNS`), the excluded directory
 set (`EXCLUDE_DIRS`), the on-screen and print CSS — is defined in `app.py`. There is no
