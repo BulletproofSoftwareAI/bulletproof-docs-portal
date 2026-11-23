@@ -88,18 +88,22 @@ tests twice: without `DOCS_BASE_PATH` and with `/api/docs-portal`.
 The docs portal is a component of release one of
 [bulletproofsoftware](https://github.com/BulletproofSoftwareAI/bulletproofsoftware), which
 runs the Bulletproof tools as one Docker Compose stack. Release one is in progress and has no
-tag yet. What that suite's `main` records today:
+tag yet. What that suite's `main` records (as of 2026-11-23, commit `799b984`):
 
 - `components.lock` pins this repository at tag `v0.2.8`
   (`17df9e80e50f0ccf3e353efc79c4da6c9346c829`), for the `python-services` image. `v0.2.9`
   (this repository's `main`), which lets a page on the same origin frame the portal's pages
   ([Changelog](CHANGELOG.md)), is not in that pin yet.
 - In the stack the portal runs in its own `docs-portal` container with `DOCS_ROOT=/work`, the
-  stack's work volume mounted read-only, and `DOCS_PORTAL_PDF_FETCH` left unset. Its token is
+  stack's work volume mounted read-only, and PDF fetching forced off (its launcher removes
+  `DOCS_PORTAL_PDF_FETCH` before the app starts). Its token is
   read from a secret file. The stack's front door serves it under `/api/docs-portal/`,
-  stripping the prefix, and asks for the admin's session before passing a request on; the
-  front door adds the token itself.
-- Showing the portal inside the stack's own Documentation page is being built.
+  stripping the prefix. It passes on only `GET` and `HEAD` of `/`, `/healthz` and `/p/*`
+  (not the portal's own `/docs`, `/redoc` or `/openapi.json`), removes any token the browser
+  sends, asks for the admin's session, and then adds the token itself.
+- Showing the portal inside the stack's own Documentation page (the suite's
+  `docs/dashboard.md`, "Full views inside the frame") is not built yet; `v0.2.9` is this
+  repository's part of it.
 
 ## Documentation
 
