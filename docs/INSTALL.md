@@ -2,7 +2,7 @@
 
 `bulletproof-docs-portal` is a single-file [FastAPI](https://fastapi.tiangolo.com)
 application. Installation is: install the native PDF libraries, create a virtualenv,
-install six Python packages, and run [Uvicorn](https://www.uvicorn.org). No database,
+install six Python packages, and run [Uvicorn](https://uvicorn.dev/). No database,
 no container, no build step.
 
 ---
@@ -102,7 +102,7 @@ DOCS_ROOT=/path/to/projects .venv/bin/uvicorn app:app --host 127.0.0.1 --port 80
 ```bash
 # Liveness probe — public, returns status and version only
 curl -s http://127.0.0.1:8090/healthz
-# → {"status":"ok","version":"0.2.7"}
+# → {"status":"ok","version":"0.2.9"}
 
 # The index page should return HTTP 200 with the token, 401 without it
 curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" http://127.0.0.1:8090/

@@ -140,18 +140,22 @@ def test_pdf_export_uses_the_sanitised_doc(hostile_docs, client, monkeypatch):
 # --- response headers -----------------------------------------------------------------------
 
 
-def _assert_common_headers(r):
+def _assert_common_headers(r, *, framed: bool):
+    """The headers every response carries. ``framed``: a page or "View Raw", which the portal's own
+    origin may frame (0.2.9); every other answer may not be framed at all."""
     assert r.headers["x-content-type-options"] == "nosniff"
-    assert r.headers["x-frame-options"] == "DENY"
+    assert r.headers["x-frame-options"] == ("SAMEORIGIN" if framed else "DENY")
     assert r.headers["referrer-policy"] == "no-referrer"
-    assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+    csp = r.headers["content-security-policy"]
+    directives = {d.split()[0]: d.split()[1:] for d in csp.split(";") if d.strip()}
+    assert directives["frame-ancestors"] == (["'self'"] if framed else ["'none'"])
 
 
 @pytest.mark.parametrize("path", ["/", "/p/proj-a", "/p/proj-a/d/docs/guide.md"])
 def test_pages_carry_a_csp_that_allows_no_script(client, path):
     r = client.get(path, headers=AUTH)
     assert r.status_code == 200
-    _assert_common_headers(r)
+    _assert_common_headers(r, framed=True)
     csp = r.headers["content-security-policy"]
     directives = {d.split()[0]: d.split()[1:] for d in csp.split(";") if d.strip()}
     assert directives["default-src"] == ["'none'"]
@@ -176,7 +180,7 @@ def test_raw_is_plain_text_and_cannot_be_rendered(hostile_docs, client):
     assert "<script>" in r.text  # the source, unchanged
     assert r.headers["content-type"] == "text/plain; charset=utf-8"
     assert r.headers["content-disposition"] == "inline"
-    _assert_common_headers(r)
+    _assert_common_headers(r, framed=True)
     assert "sandbox" in r.headers["content-security-policy"]
     assert "default-src 'none'" in r.headers["content-security-policy"]
 
@@ -188,7 +192,7 @@ def test_error_and_refusal_responses_carry_the_headers(client, client_no_token=N
         client.get("/healthz"),                            # public
         client.get("/p/proj-a/zip", headers=AUTH),         # download
     ):
-        _assert_common_headers(r)
+        _assert_common_headers(r, framed=False)
 
 
 def test_api_doc_pages_keep_working_headers(client):
