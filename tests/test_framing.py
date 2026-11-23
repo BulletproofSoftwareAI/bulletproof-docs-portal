@@ -51,18 +51,30 @@ def test_pages_and_raw_may_be_framed_by_the_same_origin_only(client, path):
     _assert_framed_by_self_only(r)
 
 
-def test_the_framed_policies_still_allow_no_script(client):
-    for path in FRAMED_PATHS:
-        d = _directives(client.get(path, headers=AUTH))
-        assert d["default-src"] == ["'none'"]
-        assert "script-src" not in d
-        assert "frame-src" not in d and "child-src" not in d  # the portal frames nothing itself
+# The whole policy, directive by directive: framing is the one thing 0.2.9 changes, so anything
+# added (a connect-src, an object-src, a widened sandbox) fails here.
+PAGE_DIRECTIVES = {
+    "default-src": ["'none'"],
+    "style-src": ["'unsafe-inline'"],
+    "img-src": ["'self'", "data:"],
+    "base-uri": ["'none'"],
+    "form-action": ["'none'"],
+    "frame-ancestors": ["'self'"],
+}
+RAW_DIRECTIVES = {
+    "default-src": ["'none'"],
+    "frame-ancestors": ["'self'"],
+    "sandbox": [],  # no allow-* token: an opaque origin with nothing allowed
+}
 
 
-def test_raw_keeps_its_sandbox(client):
-    d = _directives(client.get("/p/proj-a/raw/docs/guide.md", headers=AUTH))
-    assert "sandbox" in d
-    assert d["default-src"] == ["'none'"]
+@pytest.mark.parametrize("path", [p for p in FRAMED_PATHS if "/raw/" not in p])
+def test_the_page_policy_is_exactly_the_old_one_with_self_framing(client, path):
+    assert _directives(client.get(path, headers=AUTH)) == PAGE_DIRECTIVES
+
+
+def test_the_raw_policy_is_exactly_the_old_one_with_self_framing(client):
+    assert _directives(client.get("/p/proj-a/raw/docs/guide.md", headers=AUTH)) == RAW_DIRECTIVES
 
 
 @pytest.mark.parametrize(
@@ -96,12 +108,21 @@ def test_token_refusals_are_never_framed(client, client_no_token):
     _assert_never_framed(r)
 
 
-def test_a_raw_lookalike_path_on_another_route_is_not_framed(client):
-    # Only the raw route's own answers count as "View Raw": a project named "raw" or a doc path
-    # containing "/raw/" under /d/ is a page (framed as a page) or an error (never framed).
-    r = client.get("/p/proj-a/d/raw/guide.md", headers=AUTH)
-    assert r.status_code == 404
-    _assert_never_framed(r)
+def test_a_project_named_raw_is_framed_as_pages_and_its_downloads_are_not(monkeypatch, docs_tree):
+    # "raw" as a project name: its pages are pages, its ZIP is a download, and its own
+    # /p/raw/raw/<doc> is the one raw view in it.
+    (docs_tree / "raw").mkdir()
+    (docs_tree / "raw" / "README.md").write_text("# Raw project\n")
+    with TestClient(_load_app(monkeypatch, docs_tree, TOKEN)) as c:
+        for path in ("/p/raw", "/p/raw/d/README.md", "/p/raw/raw/README.md"):
+            r = c.get(path, headers=AUTH)
+            assert r.status_code == 200, path
+            _assert_framed_by_self_only(r)
+        for path in ("/p/raw/zip", "/p/raw/pdf/README.md"):
+            r = c.get(path, headers=AUTH)
+            assert r.status_code == 200, path
+            _assert_never_framed(r)
+    sys.modules.pop("app", None)
 
 
 def test_plain_text_off_the_raw_route_is_not_framed(client):
