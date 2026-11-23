@@ -65,6 +65,35 @@ Known limits of the base path (the 0.2.7 security review, all Low):
   to the host's root, outside the base path. No credential goes with them: the schema declares no
   security scheme.
 
+## Framing (0.2.9)
+
+Pages and "View Raw" may be framed by the portal's own origin (`frame-ancestors 'self'`,
+`X-Frame-Options: SAMEORIGIN`); downloads, JSON answers and the API pages may not be framed at all
+(`'none'`, `DENY`). Behind a reverse proxy the origin is the proxy's, so any page served there can
+frame the portal; the portal has no form, no script and no action that changes state. A response
+framed from another origin is in scope for a report.
+
+Known limits of the framing change, accepted after its second review (2026-11-23; all Low, and
+after round two only a High blocks):
+
+- Raw is recognised by its type (`text/plain`) and its route (`app.py`, `_RAW_PATH_RE`). The route
+  check has a test only through a test-added `text/plain` route; no test sends a `text/plain`
+  answer on a raw-lookalike path that must not be framed. No route other than raw sends
+  `text/plain` today, so a looser route check changes nothing a browser receives. (Review 2, Low 1;
+  `tests/test_framing.py`.)
+- The exact-policy tests compare a dictionary of directives, so a repeated or differently cased
+  directive name would hide behind the last copy, where a browser uses the first. The policies are
+  constant strings in `app.py`; a change to them shows in review. (Review 2, Low 2.)
+- The project-named-raw test runs without a base path only; every other framing test runs with
+  and without one, and the stack's `/docs` base path has its own test. (Review 2, Low 3.)
+- Raw combines `sandbox` with `frame-ancestors 'self'`. By the CSP specification `'self'` is matched
+  against the response's own origin, so a same-origin frame may show it; no browser was run here.
+  If a browser refuses it, "View Raw" does not load in the frame, and nothing is exposed. The
+  installer's in-frame browser check covers it. (Review 1, Low 3.)
+- An exception that no route handles reaches the server's outer error handler, and that 500 answer
+  has none of the portal's headers, framing restriction included. It carries no doc content. This
+  predates 0.2.9 and is a follow-up. (Review 1, Low 4.)
+
 ## Scope Notes
 
 - Vulnerabilities in third-party dependencies with an existing public CVE are
