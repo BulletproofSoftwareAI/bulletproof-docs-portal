@@ -85,18 +85,21 @@ tests twice: without `DOCS_BASE_PATH` and with `/api/docs-portal`.
 
 ## Place in the Bulletproof suite
 
-The docs portal is a component of release one (in progress) of
+The docs portal is a component of release one of
 [bulletproofsoftware](https://github.com/BulletproofSoftwareAI/bulletproofsoftware), which
-runs the Bulletproof tools as one Docker Compose stack. Release one is not published.
+runs the Bulletproof tools as one Docker Compose stack. Release one is in progress and has no
+tag yet. What that suite's `main` records today:
 
-- `components.lock` there pins this repository at tag `v0.2.6`
-  (`07d36d1ac966402e884d22e7a34fb3916123dbf0`), for the `python-services` image.
-- `main` here is one commit ahead of that pin: `v0.2.7`, which adds `DOCS_BASE_PATH`
-  ([Changelog](CHANGELOG.md)). The stack runs the pinned `v0.2.6` until its lock moves.
+- `components.lock` pins this repository at tag `v0.2.8`
+  (`17df9e80e50f0ccf3e353efc79c4da6c9346c829`), for the `python-services` image. `v0.2.9`
+  (this repository's `main`), which lets a page on the same origin frame the portal's pages
+  ([Changelog](CHANGELOG.md)), is not in that pin yet.
 - In the stack the portal runs in its own `docs-portal` container with `DOCS_ROOT=/work`, the
   stack's work volume mounted read-only, and `DOCS_PORTAL_PDF_FETCH` left unset. Its token is
   read from a secret file. The stack's front door serves it under `/api/docs-portal/`,
-  stripping the prefix, and asks for the admin's session before passing a request on.
+  stripping the prefix, and asks for the admin's session before passing a request on; the
+  front door adds the token itself.
+- Showing the portal inside the stack's own Documentation page is being built.
 
 ## Documentation
 
