@@ -3,6 +3,23 @@
 All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versioning](https://semver.org);
 `__version__` in `app.py` is the version source.
 
+## 0.2.9 — 2026-11-23
+
+Pages that a dashboard on the same origin can frame.
+
+### Changed
+
+- **Pages and "View Raw" may be framed by the portal's own origin.** They send
+  `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`, in place of `'none'` and `DENY`, so
+  the BPS.ai dashboard can show them inside its frame on the same origin. No other origin may
+  frame them. This replaces 0.2.5's "a portal page cannot be framed" for these two kinds of
+  response only.
+- Unchanged, and still unframeable (`frame-ancestors 'none'`, `X-Frame-Options: DENY`): PDF and
+  ZIP downloads, every JSON answer (errors, the token gate's 401 and 503, `/healthz`) and the API
+  pages `/docs`, `/redoc` and `/docs/oauth2-redirect`.
+- Unchanged: the token check, the base path, the rest of each policy (no script, no form, no
+  connection), the sanitiser and the listed-docs rule.
+
 ## 0.2.8 — 2026-11-23
 
 The Code Hardener findings of 0.2.7 (comprehensive scan, 2026-11-23).

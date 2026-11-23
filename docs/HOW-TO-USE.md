@@ -106,7 +106,7 @@ so it reports only the status and the app version (no filesystem path).
 
 ```bash
 curl -s http://localhost:8090/healthz
-# → {"status":"ok","version":"0.2.8"}
+# → {"status":"ok","version":"0.2.9"}
 ```
 
 ---

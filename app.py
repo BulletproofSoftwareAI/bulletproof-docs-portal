@@ -36,7 +36,7 @@ from starlette.routing import Match
 from weasyprint import HTML
 from weasyprint.urls import URLFetcher
 
-__version__ = "0.2.8"  # the version source; CHANGELOG.md follows it
+__version__ = "0.2.9"  # the version source; CHANGELOG.md follows it
 
 # PDF export renders only the document itself. WeasyPrint's default fetcher follows every
 # http(s):// and file:// reference in the HTML, so a doc could make the portal request internal
@@ -249,30 +249,46 @@ async def require_token(request: Request, call_next):
 # handler), no frames, no forms, no connections, images only from the portal itself or data: URIs.
 # Docs are also sanitised before rendering (_sanitize_html); this policy is the second line, for
 # anything a parser difference lets through.
+#
+# Framing. A dashboard on the portal's own origin shows the pages and "View Raw" inside its frame
+# (the BPS.ai stack's "Full views inside the frame"), so those two may be framed by the same origin
+# and by no other: `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`. Everything else
+# stays unframeable (`'none'`, `DENY`): downloads (PDF, ZIP), every JSON answer (errors, the token
+# gate's refusals, /healthz) and the API pages, which load a CDN script. 'self' gives a framing
+# page nothing to work with: the portal has no form, no script and no action that changes state.
 PAGE_CSP = (
     "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; "
-    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 )
-# Raw file bytes and downloads are never a page: nothing in them may run or load anything.
+# Raw file bytes are never a page: nothing in them may run or load anything. "View Raw" opens in
+# the tab (or the frame), so it may be framed like a page.
+RAW_CSP = "default-src 'none'; frame-ancestors 'self'; sandbox"
+# Downloads and every other answer: nothing runs, nothing loads, and nothing may frame them.
 DOWNLOAD_CSP = "default-src 'none'; frame-ancestors 'none'; sandbox"
 # FastAPI's interactive API pages load their own script and style from a CDN and show no doc
 # content; they get the framing restriction only.
 _API_DOC_PATHS = {"/docs", "/redoc", "/docs/oauth2-redirect"}
+# The raw route, /p/{project}/raw/{doc_path}, as the app sees it (a proxy strips the base path).
+_RAW_PATH_RE = re.compile(r"/p/[^/]+/raw/")
 
 
 # Registered after require_token, so it wraps it: the 401 and 503 answers carry the headers too.
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
+    content_type = response.headers.get("content-type", "")
+    framed = False
     if request.url.path in _API_DOC_PATHS:
         csp = "frame-ancestors 'none'"
-    elif response.headers.get("content-type", "").startswith("text/html"):
-        csp = PAGE_CSP
+    elif content_type.startswith("text/html"):
+        csp, framed = PAGE_CSP, True
+    elif content_type.startswith("text/plain") and _RAW_PATH_RE.match(request.url.path):
+        csp, framed = RAW_CSP, True
     else:
         csp = DOWNLOAD_CSP
     response.headers["Content-Security-Policy"] = csp
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN" if framed else "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     return response
 

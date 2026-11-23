@@ -112,14 +112,24 @@ allowlist of formatting elements (headings, lists, tables, links, images, code, 
 - Links keep only relative, `http:`, `https:` and `mailto:` URLs; `javascript:` and `data:` links
   are removed. Images keep relative, `http(s):` and base64 `data:image/` (PNG, GIF, JPEG, WebP).
 
-Every response also carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+Every response also carries `X-Content-Type-Options: nosniff`, `X-Frame-Options`,
 `Referrer-Policy: no-referrer` and a `Content-Security-Policy`. Pages get
 `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none';
-form-action 'none'; frame-ancestors 'none'`, so a browser runs no script at all on a portal page
+form-action 'none'; frame-ancestors 'self'`, so a browser runs no script at all on a portal page
 and loads no image from another host (a remote image in a doc shows as broken). "View Raw" is
-served as `text/plain` under a sandboxing policy, so the browser shows the source and never renders
-it. The FastAPI pages `/docs` and `/redoc` keep only the framing restriction, because they load
-their own script from a CDN; they show no doc content.
+served as `text/plain` under a sandboxing policy (`default-src 'none'; frame-ancestors 'self';
+sandbox`), so the browser shows the source and never renders it. The FastAPI pages `/docs` and
+`/redoc` keep only the framing restriction, `frame-ancestors 'none'`, because they load their own
+script from a CDN; they show no doc content.
+
+Framing: pages and "View Raw" may be shown in a frame on the portal's own origin and on no other
+(`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`), so a dashboard served from the same
+origin can show them inside its own page. Everything else may not be framed at all
+(`frame-ancestors 'none'`, `X-Frame-Options: DENY`): PDF and ZIP downloads, every JSON answer
+(errors, the token refusals, `/healthz`) and the API pages. "The same origin" is the origin the
+browser sees, so behind a reverse proxy it is the proxy's origin: any page served there can frame
+the portal. The portal has no form, no script and no action that changes state, so a framing page
+gains nothing from it.
 
 Consequence for authors: an `.html` doc that relied on its own `<style>` or script is shown
 unstyled and static. Use "View Raw" or the file itself for the original.
@@ -136,7 +146,7 @@ trees you trust is still the first control: any token holder can read every file
 
 ```bash
 curl -s http://127.0.0.1:8090/healthz
-# {"status":"ok","version":"0.2.8"}
+# {"status":"ok","version":"0.2.9"}
 ```
 
 Use this as your liveness/readiness probe. A non-200 or a connection error means the
