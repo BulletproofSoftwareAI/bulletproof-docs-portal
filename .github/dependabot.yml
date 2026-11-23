@@ -1,0 +1,14 @@
+version: 2
+# Weekly version-update PRs for the Python dependencies and the workflow actions. cooldown makes
+# each one wait 14 days, the age every BulletproofSoftwareAI dependency bump respects (security
+# updates, if enabled, ignore cooldown).
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule: { interval: "weekly" }
+    open-pull-requests-limit: 5
+    cooldown: { default-days: 14 }
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 14 }

@@ -13,6 +13,14 @@ PROTECTED = [
     "/p/proj-a/raw/README.md",
     "/p/proj-a/pdf/docs/guide.md",
     "/p/proj-a/zip",
+    # The API pages sit behind the same gate (app.py require_token: only /healthz is public).
+    "/docs",
+    "/docs/oauth2-redirect",
+    "/redoc",
+    "/openapi.json",
+    # No route: the gate answers before the 404, and before the trailing-slash redirect.
+    "/nope",
+    "/p/proj-a/",
 ]
 
 

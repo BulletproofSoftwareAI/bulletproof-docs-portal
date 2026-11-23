@@ -2,7 +2,7 @@
 
 `bulletproof-docs-portal` is a single-file [FastAPI](https://fastapi.tiangolo.com)
 application. Installation is: install the native PDF libraries, create a virtualenv,
-install six Python packages, and run [Uvicorn](https://www.uvicorn.org). No database,
+install six Python packages, and run [Uvicorn](https://uvicorn.dev/). No database,
 no container, no build step.
 
 ---
