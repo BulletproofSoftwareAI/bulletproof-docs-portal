@@ -1,6 +1,7 @@
 version: 2
-# Weekly update PRs for the Python dependencies and the workflow actions. cooldown keeps every
-# proposal at least 14 days old, the age every BulletproofSoftwareAI dependency bump respects.
+# Weekly version-update PRs for the Python dependencies and the workflow actions. cooldown makes
+# each one wait 14 days, the age every BulletproofSoftwareAI dependency bump respects (security
+# updates, if enabled, ignore cooldown).
 updates:
   - package-ecosystem: "pip"
     directory: "/"

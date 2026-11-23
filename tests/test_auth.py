@@ -18,6 +18,9 @@ PROTECTED = [
     "/docs/oauth2-redirect",
     "/redoc",
     "/openapi.json",
+    # No route: the gate answers before the 404, and before the trailing-slash redirect.
+    "/nope",
+    "/p/proj-a/",
 ]
 
 
