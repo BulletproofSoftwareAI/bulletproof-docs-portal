@@ -3,6 +3,34 @@
 All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versioning](https://semver.org);
 `__version__` in `app.py` is the version source.
 
+## 0.2.10 — 2026-11-28
+
+A standalone install: the documented port is 8094, and the repo ships a Dockerfile and a
+compose file. No change to what the app serves.
+
+### Changed
+
+- **The documented port is 8094** (it was 8090) in the README, `docs/INSTALL.md`,
+  `docs/ADMINISTRATOR.md`, `docs/HOW-TO-USE.md`, `docs/OVERVIEW.md` and the `app.py` docstring
+  (#19). The suite already runs the portal on 8094, and 8090 is markdown-for-agents' port in the
+  suite's shared port table. The app has no port default in code; a deployment that passes
+  `--port 8090` is unaffected.
+
+### Added
+
+- `Dockerfile`: `python:3.12-slim` pinned by digest, Cairo, Pango and gdk-pixbuf for WeasyPrint
+  plus `fonts-dejavu-core`, a non-root user (uid 10001) and a `/healthz` healthcheck (#19).
+- `compose.yaml`: publishes `127.0.0.1:${DOCS_PORTAL_PORT:-8094}`, requires `DOCS_PORTAL_TOKEN`
+  from `.env`, mounts the projects root (`${DOCS_HOST_ROOT:-..}`) read-only at `/docs`, with a
+  read-only root filesystem, a tmpfs, `cap_drop: ALL` and `no-new-privileges` (#19).
+  `.dockerignore` added; `.env` is ignored by git.
+- README: a "Run in Docker" section and a link to the suite's shared port table.
+
+### Documentation
+
+- README: the suite's v1.0.0 is published and pins this repo at v0.2.9 (#20).
+- `/healthz` examples read 0.2.10.
+
 ## 0.2.9 — 2026-11-23
 
 Pages that a dashboard on the same origin can frame.
