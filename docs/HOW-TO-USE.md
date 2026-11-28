@@ -5,7 +5,7 @@ This guide walks through every endpoint the portal exposes, both from the browse
 
 ```bash
 export DOCS_PORTAL_TOKEN="$(openssl rand -hex 24)"
-DOCS_ROOT=~/Code .venv/bin/uvicorn app:app --host 127.0.0.1 --port 8090
+DOCS_ROOT=~/Code .venv/bin/uvicorn app:app --host 127.0.0.1 --port 8094
 ```
 
 Every endpoint except `/healthz` requires that token, sent as `Authorization: Bearer <token>`
@@ -20,7 +20,7 @@ with a doc's path relative to that project (e.g. `README.md` or `docs/OVERVIEW.m
 
 ## Browsing (the UI)
 
-Open <http://127.0.0.1:8090> with the token header added by a request-header browser
+Open <http://127.0.0.1:8094> with the token header added by a request-header browser
 extension (a browser does not send it on its own). You land on the **Projects index** — a card listing every
 subdirectory of `DOCS_ROOT` that contains at least one matching doc, with its doc count.
 
@@ -42,7 +42,7 @@ The header shows the active `DOCS_ROOT` so you always know what tree you are bro
 Returns an HTML page listing all projects and their doc counts.
 
 ```bash
-curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" http://localhost:8090/ | grep proj-name
+curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" http://localhost:8094/ | grep proj-name
 ```
 
 ### `GET /p/{project}` — project doc tree
@@ -50,7 +50,7 @@ curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" http://localhost:8090/ | g
 Returns the grouped tree of a project's docs plus the ZIP button.
 
 ```bash
-curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" http://localhost:8090/p/bulletproof-docs-portal
+curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" http://localhost:8094/p/bulletproof-docs-portal
 ```
 
 Returns `404` if the project directory does not exist, and `400` if the name is not a plain directory
@@ -64,7 +64,7 @@ skip the conversion. Both are sanitised before display: scripts, styles, event h
 and form controls are removed.
 
 ```bash
-curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" "http://localhost:8090/p/bulletproof-docs-portal/d/README.md"
+curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" "http://localhost:8094/p/bulletproof-docs-portal/d/README.md"
 ```
 
 ### `GET /p/{project}/raw/{doc_path}` — raw file
@@ -73,7 +73,7 @@ Returns the untouched file bytes as `text/plain; charset=utf-8` — useful for c
 Markdown.
 
 ```bash
-curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" "http://localhost:8090/p/bulletproof-docs-portal/raw/README.md"
+curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" "http://localhost:8094/p/bulletproof-docs-portal/raw/README.md"
 ```
 
 ### `GET /p/{project}/pdf/{doc_path}` — export a doc as PDF
@@ -83,7 +83,7 @@ the document title as a running header) and returns a PDF as an attachment. The 
 filename is derived from the doc's stem, sanitized to `[\w.-]`.
 
 ```bash
-curl -s -o overview.pdf -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" "http://localhost:8090/p/bulletproof-docs-portal/pdf/docs/OVERVIEW.md"
+curl -s -o overview.pdf -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" "http://localhost:8094/p/bulletproof-docs-portal/pdf/docs/OVERVIEW.md"
 file overview.pdf   # → PDF document, version 1.x
 ```
 
@@ -95,7 +95,7 @@ Bundles every matching doc in the project into a ZIP, with each entry namespaced
 project name.
 
 ```bash
-curl -s -o project-docs.zip -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" "http://localhost:8090/p/bulletproof-docs-portal/zip"
+curl -s -o project-docs.zip -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" "http://localhost:8094/p/bulletproof-docs-portal/zip"
 unzip -l project-docs.zip
 ```
 
@@ -105,7 +105,7 @@ Returns a small JSON object — handy for a container/process health check. It n
 so it reports only the status and the app version (no filesystem path).
 
 ```bash
-curl -s http://localhost:8090/healthz
+curl -s http://localhost:8094/healthz
 # → {"status":"ok","version":"0.2.9"}
 ```
 

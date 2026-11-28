@@ -22,7 +22,7 @@ cd bulletproof-docs-portal
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 export DOCS_PORTAL_TOKEN="$(openssl rand -hex 24)"   # keep this value; clients send it
-.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8090
+.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8094
 ```
 
 Every route except `/healthz` requires the token, sent as `Authorization: Bearer <token>` or
@@ -30,16 +30,36 @@ Every route except `/healthz` requires the token, sent as `Authorization: Bearer
 a missing or wrong token gets HTTP 401.
 
 ```bash
-curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" http://127.0.0.1:8090/
+curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" http://127.0.0.1:8094/
 ```
 
 A browser does not send that header on its own: add it with a request-header extension
-scoped to `127.0.0.1:8090`, or use `curl` as shown in [How to use](docs/HOW-TO-USE.md).
+scoped to `127.0.0.1:8094`, or use `curl` as shown in [How to use](docs/HOW-TO-USE.md).
+
+The portal listens on port 8094, the port the suite runs it on (it used 8090 before, which
+is markdown-for-agents' port). The [shared port table](https://github.com/BulletproofSoftwareAI/bulletproof-marketplace/blob/main/PORTS.md)
+lists which repository owns which port.
+
+### Run in Docker
+
+No Python, Cairo or Pango on the host: `compose.yaml` builds the image from the
+`Dockerfile` (with the native PDF libraries) and publishes the portal on `127.0.0.1:8094`.
+
+```bash
+cd bulletproof-docs-portal
+echo "DOCS_PORTAL_TOKEN=$(openssl rand -hex 24)" > .env   # keep this value; clients send it
+docker compose up -d --build
+curl -s http://127.0.0.1:8094/healthz                     # {"status":"ok","version":"0.2.9"}
+```
+
+`DOCS_HOST_ROOT=/path/to/projects` (in `.env` or the environment) chooses the host directory
+mounted read-only as the projects root; the default is the folder this checkout sits in.
+`DOCS_PORTAL_PORT` moves the host port. `docker compose down` stops it.
 
 ## Configure
 
 ```bash
-DOCS_ROOT=/path/to/projects .venv/bin/uvicorn app:app --host 127.0.0.1 --port 8090
+DOCS_ROOT=/path/to/projects .venv/bin/uvicorn app:app --host 127.0.0.1 --port 8094
 ```
 
 | Variable | Default | Effect |

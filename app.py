@@ -6,7 +6,7 @@ them to HTML, and offers a PDF download for any document.
 
 Run:
     pip install -r requirements.txt
-    uvicorn app:app --host 127.0.0.1 --port 8090
+    uvicorn app:app --host 127.0.0.1 --port 8094
 
 Configure via env:
     DOCS_ROOT — directory to scan (default: ~/Code)
