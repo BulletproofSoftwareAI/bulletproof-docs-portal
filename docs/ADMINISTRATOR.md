@@ -41,7 +41,7 @@ WorkingDirectory=/opt/bulletproof-docs-portal
 Environment=DOCS_ROOT=/srv/projects
 # One line, DOCS_PORTAL_TOKEN=<secret>; file mode 0600, owned by root.
 EnvironmentFile=/etc/docs-portal/token
-ExecStart=/opt/bulletproof-docs-portal/.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8090
+ExecStart=/opt/bulletproof-docs-portal/.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8094
 Restart=on-failure
 
 [Install]
@@ -51,7 +51,7 @@ WantedBy=multi-user.target
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable --now docs-portal
-curl -s http://127.0.0.1:8090/healthz
+curl -s http://127.0.0.1:8094/healthz
 ```
 
 **launchd (macOS):** wrap the same `uvicorn` invocation in a user LaunchAgent plist with
@@ -145,7 +145,7 @@ trees you trust is still the first control: any token holder can read every file
 ### Health checks
 
 ```bash
-curl -s http://127.0.0.1:8090/healthz
+curl -s http://127.0.0.1:8094/healthz
 # {"status":"ok","version":"0.2.9"}
 ```
 
