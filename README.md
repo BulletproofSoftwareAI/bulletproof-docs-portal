@@ -48,7 +48,7 @@ No Python, Cairo or Pango on the host: `compose.yaml` builds the image from the
 ```bash
 cd bulletproof-docs-portal
 echo "DOCS_PORTAL_TOKEN=$(openssl rand -hex 24)" > .env   # keep this value; clients send it
-docker compose up -d --build
+docker compose up -d   # pulls the published image (pinned by digest in compose.yaml)
 curl -s http://127.0.0.1:8094/healthz                     # {"status":"ok","version":"0.2.10"}
 ```
 
