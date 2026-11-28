@@ -32,12 +32,15 @@ It is intended to run locally (bound to `127.0.0.1`) against your own project tr
 |------|------------|
 | [`app.py`](../app.py) | The entire application: a [FastAPI](https://fastapi.tiangolo.com) app with 7 routes, Markdown→HTML rendering, and WeasyPrint PDF export |
 | [`requirements.txt`](../requirements.txt) | Six direct Python dependencies (FastAPI, Starlette, Uvicorn, Markdown, Pygments, WeasyPrint) |
-| [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | CI: compile-check every `.py` file and run tests if any exist |
+| [`requirements-dev.txt`](../requirements-dev.txt) | `requirements.txt` plus the test tools (pytest, httpx) |
+| [`tests/`](../tests/) | The pytest suite (access guards, path traversal, sanitising, framing, base path, PDF export) |
+| [`Dockerfile`](../Dockerfile), [`compose.yaml`](../compose.yaml) | Optional standalone container: `python:3.12-slim` with the native PDF libraries, published on `127.0.0.1:8094` (see "Run in Docker" in the [README](../README.md#run-in-docker)) |
+| [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | CI: install the WeasyPrint native libraries, compile-check every `.py` file, run the test suite |
 | `LICENSE`, `NOTICE` | Apache-2.0 license text and attribution notice |
 | [`docs/`](.) | This documentation set, SBOM, and the security scan artifacts |
 
-There is no Dockerfile, no compose file, no frontend build, and no persistent storage —
-by design. The app holds no state; it reads from the filesystem on every request.
+There is no frontend build and no persistent storage — by design. The app holds no state;
+it reads from the filesystem on every request.
 
 ---
 
@@ -107,6 +110,7 @@ The app is configured entirely through environment variables:
 |----------|---------|--------|
 | `DOCS_ROOT` | `~/Code` | The directory whose immediate subdirectories are treated as projects. Resolved to an absolute path at startup. |
 | `DOCS_PORTAL_TOKEN` | unset | Shared secret every request except `/healthz` must present (`Authorization: Bearer <token>` or `X-Docs-Token`). Unset, the portal answers 503 (fails closed). |
+| `DOCS_PORTAL_PDF_FETCH` | unset | Only the exact value `1` lets PDF export fetch the URLs a doc references; unset, external images and stylesheets, and inline `data:` images, are left out of PDFs (see the [Administrator Guide](ADMINISTRATOR.md#pdf-export-and-ssrf)). |
 | `DOCS_BASE_PATH` | unset | Path prefix in front of every URL the portal writes, for a reverse proxy that serves it under that prefix and strips it (e.g. `/api/docs-portal`). Read once at startup, never from a request; a value outside the rule in [SECURITY.md](../SECURITY.md#the-base-path-rule) stops the start. |
 
 > **Note on include patterns:** the include patterns are a fixed list
