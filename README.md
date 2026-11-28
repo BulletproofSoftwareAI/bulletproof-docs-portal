@@ -107,23 +107,22 @@ tests twice: without `DOCS_BASE_PATH` and with `/api/docs-portal`.
 
 The docs portal is a component of release one of
 [bulletproofsoftware](https://github.com/BulletproofSoftwareAI/bulletproofsoftware), which
-runs the Bulletproof tools as one Docker Compose stack. Release one is in progress and has no
-tag yet. What that suite's `main` records (as of 2026-11-23, commit `799b984`):
+runs the Bulletproof tools as one Docker Compose stack. Release one,
+[v1.0.0](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.0.0), was
+published on 2026-11-28 (tag `v1.0.0`, commit `b3fc93e`). What that release records:
 
-- `components.lock` pins this repository at tag `v0.2.8`
-  (`17df9e80e50f0ccf3e353efc79c4da6c9346c829`), for the `python-services` image. `v0.2.9`
-  (this repository's `main`), which lets a page on the same origin frame the portal's pages
-  ([Changelog](CHANGELOG.md)), is not in that pin yet.
+- `components.lock` pins this repository at tag `v0.2.9`
+  (`29f55cea7ba6dfc54e8aa51239d79bd1e7752ae5`), for the `python-services` image. `v0.2.9`
+  lets a page on the same origin frame the portal's pages ([Changelog](CHANGELOG.md)).
 - In the stack the portal runs in its own `docs-portal` container with `DOCS_ROOT=/work`, the
   stack's work volume mounted read-only, and PDF fetching forced off (its launcher removes
   `DOCS_PORTAL_PDF_FETCH` before the app starts). Its token is
-  read from a secret file. The stack's front door serves it under `/api/docs-portal/`,
-  stripping the prefix. It passes on only `GET` and `HEAD` of `/`, `/healthz` and `/p/*`
-  (not the portal's own `/docs`, `/redoc` or `/openapi.json`), removes any token the browser
-  sends, asks for the admin's session, and then adds the token itself.
-- Showing the portal inside the stack's own Documentation page (the suite's
-  `docs/dashboard.md`, "Full views inside the frame") is not built yet; `v0.2.9` is this
-  repository's part of it.
+  read from a secret file. The stack's front door serves it under `/docs/`, with
+  `DOCS_BASE_PATH=/docs`, stripping the prefix. It passes on only `GET` and `HEAD` of `/`,
+  `/healthz` and `/p/*` (not the portal's own `/docs`, `/redoc` or `/openapi.json`), removes
+  any token the browser sends, asks for the admin's session, and then adds the token itself.
+- The portal's pages are shown inside the stack's own Documentation page, in the home app's
+  frame (the suite's `docs/dashboard.md`, "Full views inside the frame").
 
 ## Documentation
 
