@@ -140,7 +140,8 @@ A NotebookLM-generated overview set lives in [`media/`](media/): a briefing docu
 ([`media/system-overview.mp4`](media/system-overview.mp4)), and a slide deck
 ([`media/bulletproof-docs-portal-deck.pdf`](media/bulletproof-docs-portal-deck.pdf)).
 The overview infographic is
-[`docs/media/infographic.png`](docs/media/infographic.png).
+[`docs/media/infographic.png`](docs/media/infographic.png). The set describes 0.2.9 as shipped
+in Bulletproof suite v1.0.0 (2026-11-28); `docs/` describes the current release.
 
 ## License
 
