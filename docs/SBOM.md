@@ -80,11 +80,18 @@ license is stated in their project text); they are cataloged, not license-free.
 
 ## Base images and runtime
 
-There is **no container image** in this repository — no Dockerfile, no compose file. The app
-runs directly on a host Python 3.10+ interpreter (CI uses 3.12) plus the system-level native
+The app runs on a host Python 3.10+ interpreter (CI uses 3.12) plus the system-level native
 libraries WeasyPrint requires (Cairo, Pango, GDK-PixBuf, libffi), which are installed via the
 OS package manager rather than pip. Those native libraries are outside the Python SBOM; see
 [INSTALL.md](INSTALL.md) for the platform packages.
+
+The optional standalone image ([`Dockerfile`](../Dockerfile), used by
+[`compose.yaml`](../compose.yaml)) is built from `python:3.12-slim` (Python 3.12, Debian 13),
+pinned by digest. At build time it upgrades the Debian packages, installs `libcairo2`,
+`libpango-1.0-0`, `libpangoft2-1.0-0`, `libgdk-pixbuf-2.0-0` and `fonts-dejavu-core` with apt,
+then the pinned `requirements.txt`, and it runs as the non-root `appuser` (uid 10001). The
+image's Debian packages that carry HIGH/CRITICAL CVEs with no published fix are listed in
+[SECURITY-ACCEPTED-RISK.md](SECURITY-ACCEPTED-RISK.md).
 
 ---
 
