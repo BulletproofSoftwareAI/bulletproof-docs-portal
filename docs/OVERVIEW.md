@@ -45,7 +45,7 @@ by design. The app holds no state; it reads from the filesystem on every request
 
 ```
                     ┌──────────────────────────────────────────────┐
-   Browser  ───────▶│  FastAPI app (app.py) on 127.0.0.1:8090      │
+   Browser  ───────▶│  FastAPI app (app.py) on 127.0.0.1:8094      │
                     │                                              │
                     │   /            list projects under DOCS_ROOT  │
                     │   /p/{proj}    tree of a project's docs       │

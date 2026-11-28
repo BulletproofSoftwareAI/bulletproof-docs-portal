@@ -1,0 +1,31 @@
+# Standalone docs portal in Docker.
+#
+#   echo "DOCS_PORTAL_TOKEN=$(openssl rand -hex 24)" > .env   # keep this value; clients send it
+#   docker compose up -d --build
+#   curl -s http://127.0.0.1:8094/healthz
+#
+# DOCS_HOST_ROOT is the host directory whose subdirectories are the projects (mounted
+# read-only at /docs). The default `..` is the folder this checkout sits in, so the portal
+# lists this repository and its siblings. DOCS_PORTAL_PORT moves the host port.
+# Port table for the whole suite:
+# https://github.com/BulletproofSoftwareAI/bulletproof-marketplace/blob/main/PORTS.md
+
+services:
+  docs-portal:
+    build: .
+    ports:
+      - "127.0.0.1:${DOCS_PORTAL_PORT:-8094}:8094"
+    environment:
+      DOCS_PORTAL_TOKEN: "${DOCS_PORTAL_TOKEN:?set DOCS_PORTAL_TOKEN in .env (see the comment at the top of compose.yaml)}"
+      DOCS_ROOT: /docs
+    volumes:
+      - "${DOCS_HOST_ROOT:-..}:/docs:ro"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/appuser/.cache
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
