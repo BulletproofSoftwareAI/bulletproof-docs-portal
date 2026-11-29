@@ -1,7 +1,7 @@
 # Standalone docs portal in Docker.
 #
 #   echo "DOCS_PORTAL_TOKEN=$(openssl rand -hex 24)" > .env   # keep this value; clients send it
-#   docker compose up -d --build
+#   docker compose up -d   # pulls the release image pinned below
 #   curl -s http://127.0.0.1:8094/healthz
 #
 # DOCS_HOST_ROOT is the host directory whose subdirectories are the projects (mounted

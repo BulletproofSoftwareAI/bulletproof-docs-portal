@@ -42,8 +42,9 @@ lists which repository owns which port.
 
 ### Run in Docker
 
-No Python, Cairo or Pango on the host: `compose.yaml` builds the image from the
-`Dockerfile` (with the native PDF libraries) and publishes the portal on `127.0.0.1:8094`.
+No Python, Cairo or Pango on the host: `compose.yaml` pulls the release image, built from the
+`Dockerfile` (with the native PDF libraries) and pinned by digest, and publishes the portal on
+`127.0.0.1:8094`.
 
 ```bash
 cd bulletproof-docs-portal
