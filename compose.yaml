@@ -1,7 +1,7 @@
 # Standalone docs portal in Docker.
 #
 #   echo "DOCS_PORTAL_TOKEN=$(openssl rand -hex 24)" > .env   # keep this value; clients send it
-#   docker compose up -d --build
+#   docker compose up -d   # pulls the release image pinned below
 #   curl -s http://127.0.0.1:8094/healthz
 #
 # DOCS_HOST_ROOT is the host directory whose subdirectories are the projects (mounted
@@ -12,7 +12,8 @@
 
 services:
   docs-portal:
-    build: .
+    # The published release image, pinned by digest (built from this repo's release tag).
+    image: ghcr.io/bulletproofsoftware-ai/bulletproof-docs-portal:0.2.10@sha256:d17e37b5e8fbd11cb067b72f4e659493f0089a4a16a9ceec63cf23ae43086e95
     ports:
       - "127.0.0.1:${DOCS_PORTAL_PORT:-8094}:8094"
     environment:

@@ -85,8 +85,8 @@ libraries WeasyPrint requires (Cairo, Pango, GDK-PixBuf, libffi), which are inst
 OS package manager rather than pip. Those native libraries are outside the Python SBOM; see
 [INSTALL.md](INSTALL.md) for the platform packages.
 
-The optional standalone image ([`Dockerfile`](../Dockerfile), used by
-[`compose.yaml`](../compose.yaml)) is built from `python:3.12-slim` (Python 3.12, Debian 13),
+The optional standalone image ([`Dockerfile`](../Dockerfile); [`compose.yaml`](../compose.yaml)
+pulls the release image built from it, pinned by digest) is built from `python:3.12-slim` (Python 3.12, Debian 13),
 pinned by digest. At build time it upgrades the Debian packages, installs `libcairo2`,
 `libpango-1.0-0`, `libpangoft2-1.0-0`, `libgdk-pixbuf-2.0-0` and `fonts-dejavu-core` with apt,
 then the pinned `requirements.txt`, and it runs as the non-root `appuser` (uid 10001). The

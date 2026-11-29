@@ -34,7 +34,7 @@ It is intended to run locally (bound to `127.0.0.1`) against your own project tr
 | [`requirements.txt`](../requirements.txt) | Six direct Python dependencies (FastAPI, Starlette, Uvicorn, Markdown, Pygments, WeasyPrint) |
 | [`requirements-dev.txt`](../requirements-dev.txt) | `requirements.txt` plus the test tools (pytest, httpx) |
 | [`tests/`](../tests/) | The pytest suite (access guards, path traversal, sanitising, framing, base path, PDF export) |
-| [`Dockerfile`](../Dockerfile), [`compose.yaml`](../compose.yaml) | Optional standalone container: `python:3.12-slim` with the native PDF libraries, published on `127.0.0.1:8094` (see "Run in Docker" in the [README](../README.md#run-in-docker)) |
+| [`Dockerfile`](../Dockerfile), [`compose.yaml`](../compose.yaml) | Optional standalone container: `python:3.12-slim` with the native PDF libraries (compose pulls the release image, pinned by digest), published on `127.0.0.1:8094` (see "Run in Docker" in the [README](../README.md#run-in-docker)) |
 | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | CI: install the WeasyPrint native libraries, compile-check every `.py` file, run the test suite |
 | `LICENSE`, `NOTICE` | Apache-2.0 license text and attribution notice |
 | [`docs/`](.) | This documentation set, SBOM, and the security scan artifacts |
