@@ -72,7 +72,7 @@ docker compose up -d
 ```
 
 Then open `http://127.0.0.1:8094/p/<project>` with the token (see above): the conductor's
-documents are listed there. `tests/test_conductor_docs.py` checks this.
+documents are listed there.
 
 ## Configure
 
