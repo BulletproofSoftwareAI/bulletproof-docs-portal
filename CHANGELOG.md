@@ -3,6 +3,16 @@
 All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versioning](https://semver.org);
 `__version__` in `app.py` is the version source.
 
+## Unreleased
+
+### Added
+
+- **README: "With the conductor".** conductor-dev writes its documents into the project's `docs/`;
+  pointing `DOCS_HOST_ROOT` (or `DOCS_ROOT`) at the projects folder is all the portal needs, so
+  `CONDUCTOR_DOC_SYNC_HOOK` stays unset. `tests/test_conductor_docs.py` checks that a project whose
+  only doc is `docs/COMPLIANCE-OVERVIEW.md` is listed, its document opens and it exports as PDF.
+  No change to what the app serves.
+
 ## 0.2.10 — 2026-11-28
 
 A standalone install: the documented port is 8094, and the repo ships a Dockerfile and a

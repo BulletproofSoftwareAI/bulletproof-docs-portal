@@ -57,6 +57,23 @@ curl -s http://127.0.0.1:8094/healthz                     # {"status":"ok","vers
 mounted read-only as the projects root; the default is the folder this checkout sits in.
 `DOCS_PORTAL_PORT` moves the host port. `docker compose down` stops it.
 
+### With the conductor
+
+[conductor-dev](https://github.com/BulletproofSoftwareAI/bulletproof-conductor-dev) writes its
+documents into the project it runs in, under `docs/` (for example
+`docs/COMPLIANCE-OVERVIEW.md`). Point the portal at the folder your projects sit in, with
+`DOCS_HOST_ROOT` in `.env` for Docker or `DOCS_ROOT` without it, and the portal lists each
+project and its documents as soon as they are written. Nothing is copied: leave conductor-dev's
+`CONDUCTOR_DOC_SYNC_HOOK` unset. For example, with your projects in `~/projects`:
+
+```bash
+echo "DOCS_HOST_ROOT=$HOME/projects" >> .env
+docker compose up -d
+```
+
+Then open `http://127.0.0.1:8094/p/<project>` with the token (see above): the conductor's
+documents are listed there. `tests/test_conductor_docs.py` checks this.
+
 ## Configure
 
 ```bash
