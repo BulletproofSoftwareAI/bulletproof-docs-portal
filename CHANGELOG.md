@@ -3,6 +3,41 @@
 All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versioning](https://semver.org);
 `__version__` in `app.py` is the version source.
 
+## 0.2.11 — 2026-12-11
+
+Runtime dependency updates, and the first release built, scanned and signed by the
+organisation's shared release workflow. No change to what the app serves.
+
+### Changed
+
+- Runtime dependencies (`requirements.txt`): `fastapi` 0.140.7 → 0.165.0 (#13, #26),
+  `starlette` 1.3.1 → 1.10.0 (#16), `uvicorn[standard]` 0.32.0 → 0.55.0 (#15, #32),
+  `markdown` 3.8.1 → 3.11.4 (#17, #27), `pygments` 2.20.0 → 2.21.0 (#14). Development:
+  `httpx` 0.28.1 → 0.29.0 (#33).
+- `compose.yaml` pulls the published release image by digest instead of building it (#22).
+  It names the 0.2.10 image until the 0.2.11 image is published and repinned.
+
+### Added
+
+- `.github/workflows/release.yml`: a published release builds `linux/amd64` and
+  `linux/arm64`, scans the image with trivy (a fixable HIGH or CRITICAL fails the release),
+  pushes it to GHCR, signs it keyless with cosign and attaches an SPDX SBOM and checksums,
+  through the shared `tool-release` workflow (#34).
+- README: "With the conductor": point `DOCS_HOST_ROOT` (Docker) or `DOCS_ROOT` at the
+  projects folder; conductor-dev's documents under `docs/` are listed, open and export as PDF
+  with no sync step. `tests/test_conductor_docs.py` covers it (#28).
+
+### CI
+
+- CodeQL Action v3 → v4.39.5, pinned by commit (#29 moved to v4.39.3, #31 to v4.39.5); the
+  `github/codeql-action` steps are bumped together (#30). `actions/checkout` 4.4.0 → 7.0.1 (#11),
+  `actions/setup-python` 5.6.0 → 7.1.0 (#10).
+
+### Documentation
+
+- The docs match the code at 0.2.10 (#23); the NotebookLM media set was regenerated (#24).
+- `/healthz` examples read 0.2.11.
+
 ## 0.2.10 — 2026-11-28
 
 A standalone install: the documented port is 8094, and the repo ships a Dockerfile and a
