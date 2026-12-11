@@ -29,8 +29,8 @@ organisation's shared release workflow. No change to what the app serves.
 
 ### CI
 
-- CodeQL Action v3 → v4.39.3, pinned by commit (#29); the `github/codeql-action` steps are
-  bumped together (#30, #31). `actions/checkout` 4.4.0 → 7.0.1 (#11),
+- CodeQL Action v3 → v4.39.5, pinned by commit (#29 moved to v4.39.3, #31 to v4.39.5); the
+  `github/codeql-action` steps are bumped together (#30). `actions/checkout` 4.4.0 → 7.0.1 (#11),
   `actions/setup-python` 5.6.0 → 7.1.0 (#10).
 
 ### Documentation
