@@ -13,7 +13,7 @@
 services:
   docs-portal:
     # The published release image, pinned by digest (built from this repo's release tag).
-    image: ghcr.io/bulletproofsoftware-ai/bulletproof-docs-portal:0.2.10@sha256:d17e37b5e8fbd11cb067b72f4e659493f0089a4a16a9ceec63cf23ae43086e95
+    image: ghcr.io/bulletproofsoftwareai/bulletproof-docs-portal:0.2.11@sha256:8a58cb06b06e225cef15a530b0cc783426a465ebfa844d62b4a3009d79e9f445
     ports:
       - "127.0.0.1:${DOCS_PORTAL_PORT:-8094}:8094"
     environment:
