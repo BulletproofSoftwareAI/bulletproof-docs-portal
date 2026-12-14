@@ -212,7 +212,7 @@ DOCS_PORTAL_TOKEN = os.environ.get("DOCS_PORTAL_TOKEN", "")
 # The token as the bytes the operator set (os.fsencode undoes Python's environment decoding).
 # hmac.compare_digest refuses non-ASCII str values with TypeError, so the comparison is on bytes.
 _TOKEN_BYTES = os.fsencode(DOCS_PORTAL_TOKEN)
-_PUBLIC_PATHS = {"/healthz"}
+_PUBLIC_PATHS = {"/healthz", "/health"}
 
 
 @app.middleware("http")
@@ -768,3 +768,46 @@ async def project_zip(project: str) -> Response:
 async def healthz() -> dict:
     # Public (no token), so it reports liveness and version only: no filesystem path, no project count.
     return {"status": "ok", "version": __version__}
+
+
+# health/v1: the one public health answer every Bulletproof service gives (bulletproof-marketplace
+# contracts/health-v1.md). GET /health answers {contract, name, version, status, checks} with HTTP
+# 200 while `status` is ok or degraded and 503 when it is down. A `detail` holds no path, URL,
+# token or project name: the route is public, like /healthz, which stays as it was.
+HEALTH_CONTRACT = "health/v1"
+_HEALTH_RANK = {"ok": 0, "degraded": 1, "down": 2}
+
+
+def _health_overall(checks: list[dict[str, str]]) -> str:
+    """The worst check status; `off` never counts."""
+    worst = "ok"
+    for c in checks:
+        if c["status"] != "off" and _HEALTH_RANK[c["status"]] > _HEALTH_RANK[worst]:
+            worst = c["status"]
+    return worst
+
+
+def _health_checks() -> list[dict[str, str]]:
+    """Both are required: without either the portal serves nothing. One stat of DOCS_ROOT; the
+    route reads no file and lists no directory."""
+    if not DOCS_PORTAL_TOKEN:
+        token = {"name": "access_token", "status": "down", "detail": "not set; every request is refused"}
+    else:
+        token = {"name": "access_token", "status": "ok", "detail": "set"}
+    if not DOCS_ROOT.is_dir():
+        root = {"name": "docs_root", "status": "down", "detail": "missing or not a directory"}
+    elif not os.access(DOCS_ROOT, os.R_OK | os.X_OK):
+        root = {"name": "docs_root", "status": "down", "detail": "not readable"}
+    else:
+        root = {"name": "docs_root", "status": "ok", "detail": "readable"}
+    return [root, token]
+
+
+@app.get("/health")
+async def health() -> JSONResponse:
+    checks = _health_checks()
+    status = _health_overall(checks)
+    body = {"contract": HEALTH_CONTRACT, "name": "docs-portal", "version": __version__.lstrip("v"),
+            "status": status, "checks": checks}
+    return JSONResponse(body, status_code=503 if status == "down" else 200,
+                        headers={"Cache-Control": "no-store"})

@@ -8,10 +8,10 @@ export DOCS_PORTAL_TOKEN="$(openssl rand -hex 24)"
 DOCS_ROOT=~/Code .venv/bin/uvicorn app:app --host 127.0.0.1 --port 8094
 ```
 
-Every endpoint except `/healthz` requires that token, sent as `Authorization: Bearer <token>`
+Every endpoint except `/healthz` and `/health` requires that token, sent as `Authorization: Bearer <token>`
 or `X-Docs-Token: <token>`; the `curl` examples below send it from the shell variable. A
 missing or wrong token gets HTTP 401; a server started without `DOCS_PORTAL_TOKEN` answers
-HTTP 503 to everything but `/healthz`.
+HTTP 503 to everything but `/healthz` and `/health`.
 
 Throughout, replace `<project>` with a directory name under `DOCS_ROOT` and `<doc_path>`
 with a doc's path relative to that project (e.g. `README.md` or `docs/OVERVIEW.md`).
@@ -108,6 +108,26 @@ so it reports only the status and the app version (no filesystem path).
 curl -s http://localhost:8094/healthz
 # → {"status":"ok","version":"0.2.11"}
 ```
+
+### `GET /health` — health/v1
+
+The suite's shared health answer (`contracts/health-v1.md` in bulletproof-marketplace). It needs
+no token and gives every caller the same answer, with `Cache-Control: no-store`.
+
+```bash
+curl -s http://localhost:8094/health
+# → {"contract":"health/v1","name":"docs-portal","version":"0.2.11","status":"ok",
+#    "checks":[{"name":"docs_root","status":"ok","detail":"readable"},
+#              {"name":"access_token","status":"ok","detail":"set"}]}
+```
+
+| Check | Status |
+|-------|--------|
+| `docs_root` | `down` when `DOCS_ROOT` is missing, not a directory, or not readable; else `ok`. |
+| `access_token` | `down` when `DOCS_PORTAL_TOKEN` is not set (the portal then refuses every request); else `ok`. |
+
+Both are required, so either one `down` makes the answer `down` with HTTP 503; otherwise 200.
+No detail names a path, the token or a project. `/healthz` is unchanged.
 
 ---
 

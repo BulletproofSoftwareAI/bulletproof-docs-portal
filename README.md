@@ -12,7 +12,7 @@ across all projects under a configurable root directory (`DOCS_ROOT`).
 - Click a doc → renders as HTML in your browser
 - "Download PDF" button on every page
 - "Download all as ZIP" per project
-- One shared token (`DOCS_PORTAL_TOKEN`) guards every page except `/healthz`. No database,
+- One shared token (`DOCS_PORTAL_TOKEN`) guards every page except `/healthz` and `/health`. No database,
   no compliance service. One process.
 
 ## Run
@@ -25,7 +25,7 @@ export DOCS_PORTAL_TOKEN="$(openssl rand -hex 24)"   # keep this value; clients 
 .venv/bin/uvicorn app:app --host 127.0.0.1 --port 8094
 ```
 
-Every route except `/healthz` requires the token, sent as `Authorization: Bearer <token>` or
+Every route except `/healthz` and `/health` requires the token, sent as `Authorization: Bearer <token>` or
 `X-Docs-Token: <token>`. Without `DOCS_PORTAL_TOKEN` set the portal fails closed (HTTP 503);
 a missing or wrong token gets HTTP 401.
 
@@ -83,7 +83,7 @@ DOCS_ROOT=/path/to/projects .venv/bin/uvicorn app:app --host 127.0.0.1 --port 80
 | Variable | Default | Effect |
 |----------|---------|--------|
 | `DOCS_ROOT` | `~/Code` | Directory whose immediate subdirectories are the projects. |
-| `DOCS_PORTAL_TOKEN` | unset (portal refuses requests) | Shared secret every request except `/healthz` must present. |
+| `DOCS_PORTAL_TOKEN` | unset (portal refuses requests) | Shared secret every request except `/healthz` and `/health` must present. |
 | `DOCS_PORTAL_PDF_FETCH` | unset (no fetching) | `1` lets PDF export fetch the URLs a doc references; unset, external images and stylesheets, and inline `data:` images, are left out of PDFs. |
 | `DOCS_BASE_PATH` | unset (links start at `/`) | Path prefix put in front of every link and redirect the portal writes, for a reverse proxy that serves it under that prefix and strips the prefix before the app (for example `/api/docs-portal`). The app still serves `/`, `/p/...` and `/healthz` at its own root. |
 

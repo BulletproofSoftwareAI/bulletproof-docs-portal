@@ -97,6 +97,7 @@ it reads from the filesystem on every request.
 | `GET /p/{project}/pdf/{doc_path}` | Render the doc to a downloadable PDF |
 | `GET /p/{project}/zip` | Download all of a project's docs as a single ZIP |
 | `GET /healthz` | Public JSON liveness probe: `{status, version}` |
+| `GET /health` | Public health/v1 answer: `docs_root` and `access_token` checks, 503 when either is down |
 
 See [HOW-TO-USE.md](HOW-TO-USE.md) for request/response examples.
 
@@ -109,7 +110,7 @@ The app is configured entirely through environment variables:
 | Variable | Default | Effect |
 |----------|---------|--------|
 | `DOCS_ROOT` | `~/Code` | The directory whose immediate subdirectories are treated as projects. Resolved to an absolute path at startup. |
-| `DOCS_PORTAL_TOKEN` | unset | Shared secret every request except `/healthz` must present (`Authorization: Bearer <token>` or `X-Docs-Token`). Unset, the portal answers 503 (fails closed). |
+| `DOCS_PORTAL_TOKEN` | unset | Shared secret every request except `/healthz` and `/health` must present (`Authorization: Bearer <token>` or `X-Docs-Token`). Unset, the portal answers 503 (fails closed). |
 | `DOCS_PORTAL_PDF_FETCH` | unset | Only the exact value `1` lets PDF export fetch the URLs a doc references; unset, external images and stylesheets, and inline `data:` images, are left out of PDFs (see the [Administrator Guide](ADMINISTRATOR.md#pdf-export-and-ssrf)). |
 | `DOCS_BASE_PATH` | unset | Path prefix in front of every URL the portal writes, for a reverse proxy that serves it under that prefix and strips it (e.g. `/api/docs-portal`). Read once at startup, never from a request; a value outside the rule in [SECURITY.md](../SECURITY.md#the-base-path-rule) stops the start. |
 
