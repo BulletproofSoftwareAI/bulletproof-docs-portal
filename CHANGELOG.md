@@ -3,6 +3,21 @@
 All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versioning](https://semver.org);
 `__version__` in `app.py` is the version source.
 
+## Unreleased
+
+### Added
+- **`GET /health` in the suite's `health/v1` shape** (bulletproof-marketplace
+  `contracts/health-v1.md`): `contract`, `name` (`docs-portal`), `version`, `status` and two
+  required checks, `docs_root` (missing, not a directory, or unreadable is `down`) and
+  `access_token` (`DOCS_PORTAL_TOKEN` unset is `down`, since the portal then refuses every
+  request). Public like `/healthz`, `Cache-Control: no-store`, HTTP 503 only when down. No detail
+  names a path, the token or a project. `/healthz` is unchanged. Conformance tests in
+  `tests/test_health_v1.py`.
+
+### Changed
+- `tests/test_version.py` skips an `## Unreleased` heading when it compares the top CHANGELOG
+  entry with `__version__`.
+
 ## 0.2.11 — 2026-12-11
 
 Runtime dependency updates, and the first release built, scanned and signed by the

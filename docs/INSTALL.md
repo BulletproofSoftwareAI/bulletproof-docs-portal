@@ -84,7 +84,7 @@ export DOCS_PORTAL_TOKEN="$(openssl rand -hex 24)"   # keep this value; clients 
 .venv/bin/uvicorn app:app --host 127.0.0.1 --port 8094
 ```
 
-By default the portal serves projects under `~/Code`. Every route except `/healthz` requires
+By default the portal serves projects under `~/Code`. Every route except `/healthz` and `/health` requires
 the token, sent as `Authorization: Bearer <token>` or `X-Docs-Token: <token>`. Without
 `DOCS_PORTAL_TOKEN` set the portal fails closed (HTTP 503). A browser does not send the
 header on its own: add it with a request-header extension scoped to `127.0.0.1:8094`, or
