@@ -123,15 +123,16 @@ tests twice: without `DOCS_BASE_PATH` and with `/api/docs-portal`.
 
 ## Place in the Bulletproof suite
 
-The docs portal is a component of release one of
+The docs portal is a component of
 [bulletproofsoftware](https://github.com/BulletproofSoftwareAI/bulletproofsoftware), which
-runs the Bulletproof tools as one Docker Compose stack. Release one,
-[v1.0.0](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.0.0), was
-published on 2026-11-28 (tag `v1.0.0`, commit `b3fc93e`). What that release records:
+runs the Bulletproof tools as one Docker Compose stack. What its release
+[v1.0.7](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.0.7)
+records:
 
-- `components.lock` pins this repository at tag `v0.2.9`
-  (`29f55cea7ba6dfc54e8aa51239d79bd1e7752ae5`), for the `python-services` image. `v0.2.9`
-  lets a page on the same origin frame the portal's pages ([Changelog](CHANGELOG.md)).
+- `components.lock` pins this repository at tag `v0.2.10`
+  (`93858ba5c27344b68b823e56e65a3549fbdcc0f2`), for the `python-services` image; `v0.2.11`
+  and later are not in that release. Since `v0.2.9` a page on the same origin can frame the
+  portal's pages ([Changelog](CHANGELOG.md)).
 - In the stack the portal runs in its own `docs-portal` container with `DOCS_ROOT=/work`, the
   stack's work volume mounted read-only, and PDF fetching forced off (its launcher removes
   `DOCS_PORTAL_PDF_FETCH` before the app starts). Its token is
@@ -159,7 +160,8 @@ A NotebookLM-generated overview set lives in [`media/`](media/): a briefing docu
 ([`media/bulletproof-docs-portal-deck.pdf`](media/bulletproof-docs-portal-deck.pdf)).
 The overview infographic is
 [`docs/media/infographic.png`](docs/media/infographic.png). The set describes 0.2.9 as shipped
-in Bulletproof suite v1.0.0 (2026-11-28); `docs/` describes the current release.
+in Bulletproof suite v1.0.0 (2026-11-28); the infographic was regenerated on 2026-12-17 and its
+suite panel still shows v1.0.0. `docs/` describes the current release.
 
 ## License
 
