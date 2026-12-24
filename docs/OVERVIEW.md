@@ -30,7 +30,7 @@ It is intended to run locally (bound to `127.0.0.1`) against your own project tr
 
 | Path | What it is |
 |------|------------|
-| [`app.py`](../app.py) | The entire application: a [FastAPI](https://fastapi.tiangolo.com) app with 7 routes, Markdown→HTML rendering, and WeasyPrint PDF export |
+| [`app.py`](../app.py) | The entire application: a [FastAPI](https://fastapi.tiangolo.com) app with 8 routes, Markdown→HTML rendering, and WeasyPrint PDF export |
 | [`requirements.txt`](../requirements.txt) | Six direct Python dependencies (FastAPI, Starlette, Uvicorn, Markdown, Pygments, WeasyPrint) |
 | [`requirements-dev.txt`](../requirements-dev.txt) | `requirements.txt` plus the test tools (pytest, httpx) |
 | [`tests/`](../tests/) | The pytest suite (access guards, path traversal, sanitising, framing, base path, PDF export) |
@@ -57,6 +57,7 @@ it reads from the filesystem on every request.
                     │   /p/…/raw/{doc} raw file bytes               │
                     │   /p/…/zip     all project docs as a ZIP      │
                     │   /healthz     liveness + version             │
+                    │   /health      health/v1 status and checks    │
                     └───────────────────────┬──────────────────────┘
                                              │ reads (never writes)
                                              ▼
