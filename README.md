@@ -126,8 +126,7 @@ tests twice: without `DOCS_BASE_PATH` and with `/api/docs-portal`.
 The docs portal is a component of
 [bulletproofsoftware](https://github.com/BulletproofSoftwareAI/bulletproofsoftware), which
 runs the Bulletproof tools as one Docker Compose stack. What its release
-v1.0.7 (in preparation; the latest published release is
-[v1.0.6](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.0.6))
+[v1.0.7](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.0.7)
 records:
 
 - `components.lock` pins this repository at tag `v0.2.10`
