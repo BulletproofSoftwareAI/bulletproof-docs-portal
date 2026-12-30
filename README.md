@@ -160,7 +160,7 @@ An overview set lives in [`media/`](media/): a briefing document
 ([`media/bulletproof-docs-portal-deck.pdf`](media/bulletproof-docs-portal-deck.pdf)).
 The overview infographic is
 [`docs/media/infographic.png`](docs/media/infographic.png). The infographic, briefing and deck
-describe 0.2.11, the video still describes 0.2.9. `docs/` describes the current release.
+describe 0.2.12, the video still describes 0.2.9. `docs/` describes the current release.
 
 ## License
 

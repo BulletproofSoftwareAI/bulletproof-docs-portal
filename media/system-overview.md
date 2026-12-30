@@ -1,6 +1,6 @@
-# Briefing Document: bulletproof-docs-portal 0.2.11
+# Briefing Document: bulletproof-docs-portal 0.2.12
 
-This document describes bulletproof-docs-portal 0.2.11, released 2026-12-11, public at github.com/BulletproofSoftwareAI/bulletproof-docs-portal, open for anyone to install.
+This document describes bulletproof-docs-portal 0.2.12, released 2026-12-30, public at github.com/BulletproofSoftwareAI/bulletproof-docs-portal, open for anyone to install.
 
 ## What it is
 
@@ -18,7 +18,7 @@ It leaves out `.git`, `node_modules`, `dist`, `build` and Python environment and
 
 ## How it stays safe
 
-- One shared token guards every page except the health check `/healthz`. Without a token set, the portal answers 503; a missing or wrong token gets 401.
+- One shared token guards every page except the two health checks, `/healthz` and `/health`. Without a token set, the portal answers 503; a missing or wrong token gets 401.
 - Paths with `..` and links that lead out of the folder are refused. Only listed documents are served.
 - Scripts, styles, frames and form fields are removed from documents before they are shown.
 - PDF export fetches nothing from the network. `DOCS_PORTAL_PDF_FETCH=1` allows it.
@@ -29,12 +29,11 @@ conductor-dev writes its documents into `docs/` of the project it runs in. Point
 
 In the Bulletproof suite the portal runs already. Its pages are shown on the Documentation page. The suite adds the token itself, after it has checked the admin's session.
 
-## What is new in 0.2.11
+## What is new in 0.2.12
 
-- Updated: FastAPI, Starlette, Uvicorn, Markdown and Pygments.
-- Release images are built, scanned and signed by a shared release workflow.
-- The README explains the use with conductor-dev.
-- What the app shows has not changed.
+- **Dark theme.** The pages follow the light or dark setting of the system. Print and PDF stay light. It needs no script.
+- **`GET /health`** answers in the suite's common format, `health/v1`, beside `/healthz`. It needs no token. It says `down`, with HTTP 503, when the documents folder is missing or cannot be read, or when no token is set.
+- Updated: FastAPI and Uvicorn.
 
 ## Install
 
@@ -44,6 +43,8 @@ Clone the repository and set the token as the [README](../README.md#run-in-docke
 docker compose up -d
 curl -s http://127.0.0.1:8094/healthz
 ```
+
+The image named in `compose.yaml` can be one release behind this document; its tag says which version runs.
 
 By default the portal shows the projects next to its own folder, mounted read-only. `DOCS_HOST_ROOT` chooses another folder. It also runs without Docker; PDF export then needs Cairo and Pango on the computer.
 
