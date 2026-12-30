@@ -126,12 +126,12 @@ tests twice: without `DOCS_BASE_PATH` and with `/api/docs-portal`.
 The docs portal is a component of
 [bulletproofsoftware](https://github.com/BulletproofSoftwareAI/bulletproofsoftware), which
 runs the Bulletproof tools as one Docker Compose stack. What its release
-[v1.0.7](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.0.7)
+[v1.1.0](https://github.com/BulletproofSoftwareAI/bulletproofsoftware/releases/tag/v1.1.0)
 records:
 
 - `components.lock` pins this repository at tag `v0.2.10`
   (`93858ba5c27344b68b823e56e65a3549fbdcc0f2`), for the `python-services` image; `v0.2.11`
-  and later are not in that release. Since `v0.2.9` a page on the same origin can frame the
+  and later are not in that image. Since `v0.2.9` a page on the same origin can frame the
   portal's pages ([Changelog](CHANGELOG.md)).
 - In the stack the portal runs in its own `docs-portal` container with `DOCS_ROOT=/work`, the
   stack's work volume mounted read-only, and PDF fetching forced off (its launcher removes
