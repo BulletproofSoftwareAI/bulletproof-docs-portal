@@ -541,24 +541,31 @@ _LIGHT = """color-scheme: light;
   --quote-text: #4b5563; --quote-line: #d1d5db;
   --header-bg: #1f2937; --header-text: #ffffff; --pre-bg: #1f2937; --pre-text: #f9fafb;
   --btn-text: #ffffff; --btn: #2563eb; --btn-hover: #1d4ed8;
-  --btn-2: #6b7280; --btn-2-hover: #4b5563;"""
+  --btn-2: #6b7280; --btn-2-hover: #4b5563;
+  --pre-link: #93c5fd; --mark: #ffff00; --mark-text: #000000;
+  --img-bg: transparent; --img-text: currentcolor;"""
 # What is not named here (the buttons, the header's text) is the same in both themes.
 _DARK = """color-scheme: dark;
   --bg: #0b1320; --card: #0e1828; --fill: #1a283c; --line: #22324a;
   --text: #e6edf7; --muted: #8f9fb6; --link: #93c5fd; --link-wash: #172a4a;
   --quote-text: #b4c1d4; --quote-line: #3a4f6e;
-  --header-bg: #14213a; --pre-bg: #14213a; --pre-text: #e6edf7;"""
+  --header-bg: #14213a; --pre-bg: #14213a; --pre-text: #e6edf7;
+  --mark: #544410; --mark-text: #ffffff; --img-bg: #ffffff; --img-text: #1f2937;"""
+# Print is always light: ":root:root" weighs as much as the two dark rules, and comes last.
 THEME_CSS = f"""
 :root {{ {_LIGHT} }}
 @media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) {{ {_DARK} }} }}
 :root[data-theme="dark"] {{ {_DARK} }}
+@media print {{ :root:root {{ {_LIGHT} }} }}
 """
 
 PAGE_CSS = THEME_CSS + """
 * { box-sizing: border-box; }
 body { font: 15px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
        margin: 0; background: var(--bg); color: var(--text); }
-a { color: var(--link); }
+a, pre mark a { color: var(--link); }
+mark { background: var(--mark); color: var(--mark-text); }
+img { background: var(--img-bg); color: var(--img-text); }
 header { background: var(--header-bg); color: var(--header-text); padding: 1rem 1.5rem;
          display: flex; align-items: center; justify-content: space-between; }
 header a { color: var(--header-text); text-decoration: none; }
@@ -586,6 +593,7 @@ li { margin: .25rem 0; }
 .crumbs a { color: var(--link); text-decoration: none; }
 pre { background: var(--pre-bg); color: var(--pre-text); padding: 1rem; border-radius: 4px;
       overflow-x: auto; font-size: .9em; }
+pre a { color: var(--pre-link); }
 code { background: var(--fill); padding: .1em .35em; border-radius: 3px;
        font-family: 'SF Mono', Menlo, monospace; font-size: .9em; }
 pre code { background: transparent; padding: 0; color: inherit; }

@@ -17,7 +17,8 @@ PAIRS = [
     ("muted", "bg"), ("muted", "card"), ("muted", "fill"),
     ("link", "bg"), ("link", "card"), ("link", "fill"), ("link", "link-wash"),
     ("quote-text", "card"), ("quote-text", "fill"),
-    ("header-text", "header-bg"), ("pre-text", "pre-bg"),
+    ("header-text", "header-bg"), ("pre-text", "pre-bg"), ("pre-link", "pre-bg"),
+    ("mark-text", "mark"), ("link", "mark"), ("mark-text", "fill"),  # the last: code in a mark
     ("btn-text", "btn"), ("btn-text", "btn-hover"),
     ("btn-text", "btn-2"), ("btn-text", "btn-2-hover"),
 ]
@@ -70,10 +71,28 @@ def test_text_contrast_is_at_least_4_5(client, theme):
 def test_the_page_rules_name_no_fixed_colour(client):
     """A colour outside the two themes would stay the same in the dark."""
     css = _css(client)
-    rules = css.split(DARK_BY_CHOICE + " {", 1)[1].split("}", 1)[1]
+    rules = css.split("* { box-sizing", 1)[1]
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", rules)
     used = set(re.findall(r"var\(--([a-z0-9-]+)\)", rules))
-    assert used == set(_colours(_block(css, "\n:root")))
+    assert used == set(re.findall(r"--([a-z0-9-]+):", _block(css, "\n:root")))
+
+
+def test_an_image_has_a_light_backing_in_the_dark_only(client):
+    """Dark lines on a transparent background; the alt text of a missing image is readable too."""
+    css = _css(client)
+    assert "img { background: var(--img-bg); color: var(--img-text); }" in css
+    assert "--img-bg: transparent; --img-text: currentcolor;" in _block(css, "\n:root")
+    dark = _colours(_block(css, DARK_BY_CHOICE))
+    assert _luminance(dark["img-bg"]) > 0.9
+    assert _contrast(dark["img-text"], dark["img-bg"]) >= 4.5
+
+
+def test_print_is_light_whatever_the_theme(client):
+    css = _css(client)
+    printed = "@media print { :root:root"
+    assert _block(css, printed) == _block(css, "\n:root")
+    # Equal weight to both dark rules, so the later one applies.
+    assert css.index(printed) > css.index(DARK_BY_CHOICE) > css.index(DARK_BY_SYSTEM)
 
 
 def test_no_page_has_an_inline_colour(client, docs_tree):
@@ -89,6 +108,7 @@ def test_no_page_has_an_inline_colour(client, docs_tree):
 
 
 def test_the_pdf_stays_light(client):
+    """A guard for the future: it also passes without the dark theme."""
     import app
 
     assert "var(--" not in app.PRINT_CSS and "color-scheme" not in app.PRINT_CSS
