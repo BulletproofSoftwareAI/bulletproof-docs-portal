@@ -3,9 +3,16 @@
 All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versioning](https://semver.org);
 `__version__` in `app.py` is the version source.
 
-## Unreleased
+## 0.2.12 — 2026-12-30
+
+A dark theme for the pages, and `GET /health`.
 
 ### Added
+- **Dark theme.** The pages follow the system's light or dark setting. `data-theme="light"` or
+  `"dark"` on `<html>` wins over it, so a page on the same origin that frames the portal can pass
+  on its own choice. Text, links, code, tables and quotes have a contrast of at least 4.5:1 in
+  both themes (`tests/test_theme.py`). The PDF stays light. The pages still have no script, and
+  the content security policy is unchanged.
 - **`GET /health` in the suite's `health/v1` shape** (bulletproof-marketplace
   `contracts/health-v1.md`): `contract`, `name` (`docs-portal`), `version`, `status` and two
   required checks, `docs_root` (missing, not a directory, or unreadable is `down`) and
@@ -15,6 +22,8 @@ All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versio
   `tests/test_health_v1.py`.
 
 ### Changed
+- In the light theme, links inside a document have the same blue as the portal's other links, and
+  grey text is slightly darker.
 - `tests/test_version.py` skips an `## Unreleased` heading when it compares the top CHANGELOG
   entry with `__version__`.
 

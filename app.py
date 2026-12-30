@@ -36,7 +36,7 @@ from starlette.routing import Match
 from weasyprint import HTML
 from weasyprint.urls import URLFetcher
 
-__version__ = "0.2.11"  # the version source; CHANGELOG.md follows it
+__version__ = "0.2.12"  # the version source; CHANGELOG.md follows it
 
 # PDF export renders only the document itself. WeasyPrint's default fetcher follows every
 # http(s):// and file:// reference in the HTML, so a doc could make the portal request internal
@@ -533,52 +533,75 @@ def _render_doc(full: Path) -> str:
     return _sanitize_html(rendered)
 
 
-PAGE_CSS = """
+# The pages' colours. Dark follows the system setting; data-theme="light" or "dark" on <html> wins
+# over it. The portal has no script: a page on the same origin that frames it can set data-theme.
+_LIGHT = """color-scheme: light;
+  --bg: #f7f8fa; --card: #ffffff; --fill: #f3f4f6; --line: #e5e7eb;
+  --text: #1f2937; --muted: #646b79; --link: #2563eb; --link-wash: #eff6ff;
+  --quote-text: #4b5563; --quote-line: #d1d5db;
+  --header-bg: #1f2937; --header-text: #ffffff; --pre-bg: #1f2937; --pre-text: #f9fafb;
+  --btn-text: #ffffff; --btn: #2563eb; --btn-hover: #1d4ed8;
+  --btn-2: #6b7280; --btn-2-hover: #4b5563;"""
+# What is not named here (the buttons, the header's text) is the same in both themes.
+_DARK = """color-scheme: dark;
+  --bg: #0b1320; --card: #0e1828; --fill: #1a283c; --line: #22324a;
+  --text: #e6edf7; --muted: #8f9fb6; --link: #93c5fd; --link-wash: #172a4a;
+  --quote-text: #b4c1d4; --quote-line: #3a4f6e;
+  --header-bg: #14213a; --pre-bg: #14213a; --pre-text: #e6edf7;"""
+THEME_CSS = f"""
+:root {{ {_LIGHT} }}
+@media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) {{ {_DARK} }} }}
+:root[data-theme="dark"] {{ {_DARK} }}
+"""
+
+PAGE_CSS = THEME_CSS + """
 * { box-sizing: border-box; }
 body { font: 15px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-       margin: 0; background: #f7f8fa; color: #1f2937; }
-header { background: #1f2937; color: #fff; padding: 1rem 1.5rem; display: flex;
-         align-items: center; justify-content: space-between; }
-header a { color: #fff; text-decoration: none; }
+       margin: 0; background: var(--bg); color: var(--text); }
+a { color: var(--link); }
+header { background: var(--header-bg); color: var(--header-text); padding: 1rem 1.5rem;
+         display: flex; align-items: center; justify-content: space-between; }
+header a { color: var(--header-text); text-decoration: none; }
 header h1 { margin: 0; font-size: 1.1rem; }
 .container { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
-.card { background: #fff; border: 1px solid #e5e7eb; border-radius: 6px;
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 6px;
         padding: 1.5rem; margin-bottom: 1rem; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
 ul { padding-left: 1.25rem; }
 li { margin: .25rem 0; }
-.proj-link { display: block; padding: .75rem 1rem; border: 1px solid #e5e7eb;
-             border-radius: 4px; margin-bottom: .5rem; background: #fff; text-decoration: none;
-             color: #1f2937; }
-.proj-link:hover { background: #f3f4f6; }
+.muted { color: var(--muted); }
+.proj-link { display: block; padding: .75rem 1rem; border: 1px solid var(--line);
+             border-radius: 4px; margin-bottom: .5rem; background: var(--card);
+             text-decoration: none; color: var(--text); }
+.proj-link:hover { background: var(--fill); }
 .proj-name { font-weight: 600; }
-.proj-meta { color: #6b7280; font-size: .85em; margin-left: .5rem; }
+.proj-meta { color: var(--muted); font-size: .85em; margin-left: .5rem; }
 .btn { display: inline-block; padding: .4rem .9rem; border-radius: 4px;
-       background: #2563eb; color: #fff; text-decoration: none; font-size: .9em;
+       background: var(--btn); color: var(--btn-text); text-decoration: none; font-size: .9em;
        border: none; cursor: pointer; }
-.btn:hover { background: #1d4ed8; }
-.btn-secondary { background: #6b7280; }
-.btn-secondary:hover { background: #4b5563; }
+.btn:hover { background: var(--btn-hover); }
+.btn-secondary { background: var(--btn-2); }
+.btn-secondary:hover { background: var(--btn-2-hover); }
 .toolbar { display: flex; gap: .5rem; margin-bottom: 1rem; align-items: center; flex-wrap: wrap; }
-.crumbs { color: #6b7280; font-size: .9em; margin-bottom: 1rem; }
-.crumbs a { color: #2563eb; text-decoration: none; }
-pre { background: #1f2937; color: #f9fafb; padding: 1rem; border-radius: 4px;
+.crumbs { color: var(--muted); font-size: .9em; margin-bottom: 1rem; }
+.crumbs a { color: var(--link); text-decoration: none; }
+pre { background: var(--pre-bg); color: var(--pre-text); padding: 1rem; border-radius: 4px;
       overflow-x: auto; font-size: .9em; }
-code { background: #f3f4f6; padding: .1em .35em; border-radius: 3px;
+code { background: var(--fill); padding: .1em .35em; border-radius: 3px;
        font-family: 'SF Mono', Menlo, monospace; font-size: .9em; }
 pre code { background: transparent; padding: 0; color: inherit; }
 table { border-collapse: collapse; margin: 1em 0; width: 100%; }
-th, td { border: 1px solid #e5e7eb; padding: .5em .75em; text-align: left; }
-th { background: #f3f4f6; }
-blockquote { border-left: 4px solid #d1d5db; padding-left: 1em;
-             color: #4b5563; margin: 1em 0; }
+th, td { border: 1px solid var(--line); padding: .5em .75em; text-align: left; }
+th { background: var(--fill); }
+blockquote { border-left: 4px solid var(--quote-line); padding-left: 1em;
+             color: var(--quote-text); margin: 1em 0; }
 h1, h2, h3, h4 { line-height: 1.3; }
 .tree { list-style: none; padding-left: 0; }
 .tree details { margin: .25em 0; }
 .tree summary { cursor: pointer; padding: .25em .5em; border-radius: 3px; }
-.tree summary:hover { background: #f3f4f6; }
-.tree a { color: #2563eb; text-decoration: none; padding: .15em .5em; display: block;
+.tree summary:hover { background: var(--fill); }
+.tree a { color: var(--link); text-decoration: none; padding: .15em .5em; display: block;
           border-radius: 3px; }
-.tree a:hover { background: #eff6ff; }
+.tree a:hover { background: var(--link-wash); }
 """
 
 PRINT_CSS = """
@@ -624,7 +647,7 @@ async def index() -> str:
         f'<span class="proj-name">{html.escape(p["name"], quote=True)}</span>'
         f'<span class="proj-meta">{p["doc_count"]} docs</span></a>'
         for p in projects
-    ) or '<p style="color:#6b7280">No projects with documentation found.</p>'
+    ) or '<p class="muted">No projects with documentation found.</p>'
     body = f'<div class="card"><h2>Projects ({len(projects)})</h2>{items}</div>'
     return _page("Projects", body)
 
@@ -668,7 +691,7 @@ async def project_view(project: str) -> str:
     toolbar = (
         f'<div class="toolbar">'
         f'<a class="btn btn-secondary" href="{_e_base()}/p/{safe_project}/zip">⬇ Download All as ZIP</a>'
-        f'<span style="color:#6b7280">{len(docs)} document(s)</span></div>'
+        f'<span class="muted">{len(docs)} document(s)</span></div>'
     )
     body = f'<div class="card">{toolbar}{tree}</div>'
     crumbs = f'<div class="crumbs"><a href="{_e_base()}/">📚 Projects</a> / {safe_project}</div>'
