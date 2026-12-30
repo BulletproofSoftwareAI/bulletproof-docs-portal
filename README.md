@@ -154,14 +154,13 @@ records:
 
 ## Media
 
-A NotebookLM-generated overview set lives in [`media/`](media/): a briefing document
+An overview set lives in [`media/`](media/): a briefing document
 ([`media/system-overview.md`](media/system-overview.md)), an explainer video
 ([`media/system-overview.mp4`](media/system-overview.mp4)), and a slide deck
 ([`media/bulletproof-docs-portal-deck.pdf`](media/bulletproof-docs-portal-deck.pdf)).
 The overview infographic is
-[`docs/media/infographic.png`](docs/media/infographic.png). The set describes 0.2.9 as shipped
-in Bulletproof suite v1.0.0 (2026-11-28); the infographic was regenerated on 2026-12-17 and its
-suite panel still shows v1.0.0. `docs/` describes the current release.
+[`docs/media/infographic.png`](docs/media/infographic.png). The infographic, briefing and deck
+describe 0.2.11, the video still describes 0.2.9. `docs/` describes the current release.
 
 ## License
 

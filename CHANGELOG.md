@@ -15,6 +15,7 @@ All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versio
   `tests/test_health_v1.py`.
 
 ### Changed
+- **New overview picture, briefing and slide deck.** They describe 0.2.11 (before: 0.2.9). The video is still the one for 0.2.9.
 - `tests/test_version.py` skips an `## Unreleased` heading when it compares the top CHANGELOG
   entry with `__version__`.
 
