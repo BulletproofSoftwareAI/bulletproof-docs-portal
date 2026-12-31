@@ -3,6 +3,12 @@
 All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versioning](https://semver.org);
 `__version__` in `app.py` is the version source.
 
+## Unreleased
+
+### Changed
+
+- **New overview picture, briefing and slide deck.** They describe 0.2.12 (before: 0.2.9). The video is still the one for 0.2.9.
+
 ## 0.2.12 — 2026-12-30
 
 A dark theme for the pages, and `GET /health`.
