@@ -8,6 +8,8 @@ All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versio
 ### Changed
 
 - **New overview picture, briefing and slide deck.** They describe 0.2.12 (before: 0.2.9). The video is still the one for 0.2.9.
+- Runtime dependency (`requirements.txt`): `uvicorn[standard]` 0.56.0 → 0.58.0 (#52).
+- Dependabot waits 14 days before it proposes a new version. Security updates do not wait.
 
 ## 0.2.12 — 2026-12-30
 
