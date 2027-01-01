@@ -65,7 +65,7 @@ This installs the six direct dependencies (and their transitive tree):
 |---------|---------|------|
 | `fastapi` | 0.166.0 | Web framework / routing |
 | `starlette` | 1.10.0 | ASGI toolkit under FastAPI, pinned directly |
-| `uvicorn[standard]` | 0.56.0 | ASGI server that runs the app |
+| `uvicorn[standard]` | 0.58.0 | ASGI server that runs the app |
 | `markdown` | 3.11.4 | Markdown → HTML rendering |
 | `pygments` | 2.21.0 | Syntax highlighting for fenced code blocks |
 | `weasyprint` | 70.0 | HTML → PDF conversion |
