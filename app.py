@@ -11,18 +11,24 @@ Run:
 Configure via env:
     DOCS_ROOT — directory to scan (default: ~/Code)
     DOCS_BASE_PATH — path prefix for the URLs the portal writes (default: none)
+    BROWSER_SIGNIN — 0 switches the sign-in with a browser off (default: on)
 """
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import html
 import io
 import os
 import re
+import secrets
+import time
 import zipfile
+from contextvars import ContextVar
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import markdown as md_lib
 from fastapi import FastAPI, HTTPException, Request
@@ -32,11 +38,12 @@ from fastapi.openapi.docs import (
     get_swagger_ui_oauth2_redirect_html,
 )
 from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse
+from starlette.requests import HTTPConnection
 from starlette.routing import Match
 from weasyprint import HTML
 from weasyprint.urls import URLFetcher
 
-__version__ = "0.2.12"  # the version source; CHANGELOG.md follows it
+__version__ = "0.3.0"  # the version source; CHANGELOG.md follows it
 
 # PDF export renders only the document itself. WeasyPrint's default fetcher follows every
 # http(s):// and file:// reference in the HTML, so a doc could make the portal request internal
@@ -199,6 +206,198 @@ async def _slash_redirect_or_not_found(scope, receive, send) -> None:
 
 app.router.default = _slash_redirect_or_not_found
 
+
+# Sign-in for a person with a browser.
+#
+# Scripts send the token in a header. A browser cannot, so it gets a form: the same token, sent
+# once, opens a session that a cookie names. The class is the same in bulletproof-event-router and
+# bulletproof-runtime-security (app/signin.py there, with a WebSocket part that the portal does not
+# need). Change it in all three. It stays in this file because the image copies only app.py.
+def signin_enabled() -> bool:
+    """On by default. Off with BROWSER_SIGNIN=0, and inside the bulletproofsoftware suite, which
+    names each of its containers in BP_SERVICE: its front door has its own sign-in and passes no
+    cookie on."""
+    return os.environ.get("BROWSER_SIGNIN", "1") != "0" and not os.environ.get("BP_SERVICE")
+
+
+# --- browser sign-in (the same in all three services) ---
+class BrowserSignin:
+    SESSION_SECONDS = 12 * 3600
+    MAX_SESSIONS = 200
+    MAX_FAILURES = 5          # wrong tokens from one address within FAILURE_WINDOW
+    FAILURE_WINDOW = 300
+    MAX_ADDRESSES = 1024      # when the table is full, the oldest entry goes
+    MAX_BODY = 8192
+    SOCKET_CHECK_SECONDS = 5  # an open WebSocket ends at most this long after its session
+
+    SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+    # The form page runs no script, loads nothing and cannot be framed. Referrer-Policy is
+    # same-origin: with no-referrer a browser sends "Origin: null" with the form.
+    PAGE_HEADERS = {
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; "
+                                   "base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        "Referrer-Policy": "same-origin",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+    }
+
+    def __init__(self, service: str, title: str, token_name: str, *, base: str = "",
+                 enabled: bool = True) -> None:
+        self.title, self.token_name, self.base, self.enabled = title, token_name, base, enabled
+        # Cookies do not keep ports apart, so services on one host need different names.
+        self.cookie = "bp_" + service.replace("-", "_") + "_session"
+        self._key = secrets.token_bytes(32)
+        self._sessions: dict[bytes, tuple[float, bytes]] = {}  # hash of id: (end, credential)
+        self._failures: dict[str, list[float]] = {}            # address: times of wrong tokens
+
+    def _digest(self, credential: bytes) -> bytes:
+        return hmac.new(self._key, credential, hashlib.sha256).digest()
+
+    # --- checks ---
+
+    def _session_key(self, conn: HTTPConnection) -> bytes:
+        return hashlib.sha256(conn.cookies.get(self.cookie, "").encode("utf-8", "replace")).digest()
+
+    def signed_in(self, conn: HTTPConnection, expected: bytes) -> bool:
+        """The request's cookie names a live session that was opened with ``expected``."""
+        if not self.enabled or not expected:
+            return False
+        end, credential = self._sessions.get(self._session_key(conn), (0.0, b""))
+        return time.time() < end and hmac.compare_digest(credential, self._digest(expected))
+
+    @staticmethod
+    def _https(conn: HTTPConnection) -> bool:
+        forwarded = conn.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+        return conn.url.scheme in ("https", "wss") or forwarded == "https"
+
+    def same_origin(self, conn: HTTPConnection) -> bool:
+        """The browser says that a page of this service sent the request."""
+        site = conn.headers.get("sec-fetch-site")
+        if site is not None:
+            return site == "same-origin"
+        try:
+            origin = urlsplit(conn.headers.get("origin", ""))
+        except ValueError:
+            return False
+        host = conn.headers.get("host", "")
+        return (bool(host) and origin.scheme in ("http", "https")
+                and origin.netloc.lower() == host.lower()
+                and (origin.scheme == "https" or not self._https(conn)))
+
+    def _wait(self, address: str) -> int:
+        """Seconds until ``address`` may try again; 0 when it may now."""
+        now = time.time()
+        for known in list(self._failures):
+            recent = [t for t in self._failures[known] if 0 <= now - t < self.FAILURE_WINDOW]
+            if recent:
+                self._failures[known] = recent
+            else:
+                del self._failures[known]
+        times = self._failures.get(address, [])
+        if len(times) >= self.MAX_FAILURES:
+            return int(times[0] + self.FAILURE_WINDOW - now) + 1
+        return 0
+
+    # --- answers ---
+
+    def _form(self, status: int, message: str = "", headers: dict[str, str] | None = None) -> Response:
+        title, token_name = html.escape(self.title), html.escape(self.token_name)
+        note = f'<p role="alert">{html.escape(message)}</p>' if message else ""
+        return HTMLResponse(f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in: {title}</title>
+<style>
+:root {{ color-scheme: light dark; }}
+body {{ font: 16px/1.5 system-ui, sans-serif; max-width: 24rem; margin: 15vh auto 0; padding: 0 1rem; }}
+h1 {{ font-size: 1.25rem; }}
+input, button {{ font: inherit; width: 100%; box-sizing: border-box; padding: .5rem; margin-top: .5rem; }}
+[role=alert] {{ border-left: 4px solid #dc2626; padding-left: .75rem; }}
+</style></head><body><main>
+<h1>Sign in to {title}</h1>
+{note}
+<form method="post" action="{html.escape(self.base)}/signin">
+<label for="token">Token (the value of <code>{token_name}</code>)</label>
+<input id="token" name="token" type="password" autocomplete="current-password" required autofocus>
+<button type="submit">Sign in</button>
+</form></main></body></html>""", status_code=status, headers={**self.PAGE_HEADERS, **(headers or {})})
+
+    def _set_cookie(self, request: Request, response: Response, value: str, max_age: int) -> Response:
+        # A proxy may end TLS without saying so; then the page's own origin still tells.
+        secure = self._https(request) or request.headers.get("origin", "").lower().startswith("https://")
+        response.set_cookie(self.cookie, value, max_age=max_age, path=self.base or "/",
+                            secure=secure, httponly=True, samesite="lax")
+        return response
+
+    def _redirect(self, path: str) -> Response:
+        # The target never comes from the request.
+        return RedirectResponse(self.base + path, status_code=303, headers={"Cache-Control": "no-store"})
+
+    async def _sign_in(self, request: Request, expected: bytes) -> Response:
+        body = b""
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > self.MAX_BODY:
+                return self._form(413, "The form is too large.")
+        # From here to the record of a wrong token nothing waits, so parallel tries all count.
+        address = request.client.host if request.client else "unknown"
+        wait = self._wait(address)
+        if wait:
+            return self._form(429, f"Too many wrong tokens. Try again in {wait} seconds.",
+                              {"Retry-After": str(wait)})
+        try:
+            fields = parse_qs(body.decode("utf-8", "surrogateescape"), errors="surrogateescape",
+                              max_num_fields=10)
+            presented = fields.get("token", [""])[0].encode("utf-8", "surrogateescape")
+        except ValueError:
+            presented = b""
+        if not presented or not hmac.compare_digest(self._digest(presented), self._digest(expected)):
+            # A full table must not lock out an address without failures of its own.
+            if address not in self._failures and len(self._failures) >= self.MAX_ADDRESSES:
+                del self._failures[next(iter(self._failures))]  # the oldest
+            self._failures.setdefault(address, []).append(time.time())
+            return self._form(401, "That token is not right.")
+        now = time.time()
+        self._sessions = {k: v for k, v in self._sessions.items() if v[0] > now}
+        self._sessions.pop(self._session_key(request), None)
+        while len(self._sessions) >= self.MAX_SESSIONS:
+            del self._sessions[next(iter(self._sessions))]  # the oldest
+        session_id = secrets.token_urlsafe(32)
+        self._sessions[hashlib.sha256(session_id.encode()).digest()] = (
+            now + self.SESSION_SECONDS, self._digest(expected))
+        return self._set_cookie(request, self._redirect("/"), session_id, self.SESSION_SECONDS)
+
+    async def answer(self, request: Request, expected: bytes, call_next) -> Response:
+        """Answer a request that carries no token header. ``expected`` is the token its route needs."""
+        refused = JSONResponse({"detail": "Unauthorized"}, status_code=401)
+        if not self.enabled:
+            return refused
+        path, signed_in = request.url.path, self.signed_in(request, expected)
+        own_post = request.method == "POST" and path in ("/signin", "/signout")
+        if (own_post or (signed_in and request.method not in self.SAFE_METHODS)) \
+                and not self.same_origin(request):
+            return JSONResponse({"detail": "The request did not come from a page of this service."},
+                                status_code=403)
+        if own_post and path == "/signin":
+            return await self._sign_in(request, expected)
+        if own_post:
+            self._sessions.pop(self._session_key(request), None)
+            return self._set_cookie(request, self._redirect("/signin"), "", 0)
+        if path == "/signin" and request.method == "GET":
+            return self._redirect("/") if signed_in else self._form(200)
+        if signed_in:
+            request.state.signed_in = True  # the page shows the sign-out button
+            response = await call_next(request)
+            response.headers["Cache-Control"] = "no-store"
+            response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+            return response
+        if request.method == "GET" and "text/html" in request.headers.get("accept", ""):
+            return self._form(401)
+        return refused
+# --- end of browser sign-in ---
+
+
 # Shared-secret gate.
 #
 # Every route below serves file contents from DOCS_ROOT, which defaults to the
@@ -213,6 +412,10 @@ DOCS_PORTAL_TOKEN = os.environ.get("DOCS_PORTAL_TOKEN", "")
 # hmac.compare_digest refuses non-ASCII str values with TypeError, so the comparison is on bytes.
 _TOKEN_BYTES = os.fsencode(DOCS_PORTAL_TOKEN)
 _PUBLIC_PATHS = {"/healthz", "/health"}
+SIGNIN = BrowserSignin("docs-portal", "Docs Portal", "DOCS_PORTAL_TOKEN", base=DOCS_BASE_PATH,
+                       enabled=signin_enabled())
+# True while a page is built for a browser session: _page() then adds the sign-out button.
+_SIGNED_IN: ContextVar[bool] = ContextVar("signed_in", default=False)
 
 
 @app.middleware("http")
@@ -234,9 +437,16 @@ async def require_token(request: Request, call_next):
         header[7:] if header.lower().startswith("bearer ") else ""
     ) or request.headers.get("x-docs-token", "")
 
+    if not presented:
+        async def call_signed_in(signed_in_request: Request):
+            _SIGNED_IN.set(True)
+            return await call_next(signed_in_request)
+
+        return await SIGNIN.answer(request, _TOKEN_BYTES, call_signed_in)
+
     # Constant-time compare so the token cannot be recovered from timing. Starlette decodes header
     # bytes as latin-1, so encoding back to latin-1 recovers exactly the bytes the client sent.
-    if not presented or not hmac.compare_digest(presented.encode("latin-1"), _TOKEN_BYTES):
+    if not hmac.compare_digest(presented.encode("latin-1"), _TOKEN_BYTES):
         return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
 
     return await call_next(request)
@@ -246,7 +456,7 @@ async def require_token(request: Request, call_next):
 #
 # The portal's own pages use inline <style> and style="" attributes and no script at all, so the
 # policy allows inline style and nothing else that executes: no script (inline, external or event
-# handler), no frames, no forms, no connections, images only from the portal itself or data: URIs.
+# handler), no frames, no forms (but see below), no connections, images only from the portal itself or data: URIs.
 # Docs are also sanitised before rendering (_sanitize_html); this policy is the second line, for
 # anything a parser difference lets through.
 #
@@ -254,12 +464,15 @@ async def require_token(request: Request, call_next):
 # (the BPS.ai stack's "Full views inside the frame"), so those two may be framed by the same origin
 # and by no other: `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`. Everything else
 # stays unframeable (`'none'`, `DENY`): downloads (PDF, ZIP), every JSON answer (errors, the token
-# gate's refusals, /healthz) and the API pages, which load a CDN script. 'self' gives a framing
-# page nothing to work with: the portal has no form, no script and no action that changes state.
+# gate's refusals, /healthz), the sign-in form and the API pages, which load a CDN script. 'self'
+# gives a framing page nothing to work with: a page has no script, and its only form is the
+# sign-out button of a browser session.
 PAGE_CSP = (
     "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 )
+# A page for a browser session has the sign-out form, so it may post to the portal itself.
+SIGNED_IN_PAGE_CSP = PAGE_CSP.replace("form-action 'none'", "form-action 'self'")
 # Raw file bytes are never a page: nothing in them may run or load anything. "View Raw" opens in
 # the tab (or the frame), so it may be framed like a page.
 RAW_CSP = "default-src 'none'; frame-ancestors 'self'; sandbox"
@@ -276,12 +489,17 @@ _RAW_PATH_RE = re.compile(r"/p/[^/]+/raw/")
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
+    if "content-security-policy" in response.headers:
+        return response  # the sign-in form, which sets its own, stricter headers
     content_type = response.headers.get("content-type", "")
-    framed = False
+    framed, referrer = False, "no-referrer"
     if request.url.path in _API_DOC_PATHS:
         csp = "frame-ancestors 'none'"
     elif content_type.startswith("text/html"):
         csp, framed = PAGE_CSP, True
+        if getattr(request.state, "signed_in", False):
+            # With no-referrer a browser sends "Origin: null" when the sign-out form is used.
+            csp, referrer = SIGNED_IN_PAGE_CSP, "same-origin"
     elif content_type.startswith("text/plain") and _RAW_PATH_RE.match(request.url.path):
         csp, framed = RAW_CSP, True
     else:
@@ -289,7 +507,7 @@ async def security_headers(request: Request, call_next):
     response.headers["Content-Security-Policy"] = csp
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "SAMEORIGIN" if framed else "DENY"
-    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Referrer-Policy"] = referrer
     return response
 
 
@@ -633,6 +851,10 @@ def _page(title: str, body: str, crumbs: str = "") -> str:
     # URL) and lands inside an element, so it must be escaped. `body` and
     # `crumbs` are deliberately HTML and are escaped by their callers.
     safe_title = html.escape(title, quote=True)
+    sign_out = (
+        f'<form method="post" action="{_e_base()}/signout" style="margin:0">'
+        '<button class="btn btn-secondary" type="submit">Sign out</button></form>'
+    ) if _SIGNED_IN.get() else ""
     return f"""<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -640,7 +862,7 @@ def _page(title: str, body: str, crumbs: str = "") -> str:
 <style>{PAGE_CSS}</style>
 </head><body>
 <header><h1><a href="{_e_base()}/">📚 Docs Portal</a></h1>
-<small style="opacity:.7">root: {html.escape(str(DOCS_ROOT), quote=True)}</small></header>
+<small style="opacity:.7">root: {html.escape(str(DOCS_ROOT), quote=True)}</small>{sign_out}</header>
 <div class="container">
 {crumbs}
 {body}

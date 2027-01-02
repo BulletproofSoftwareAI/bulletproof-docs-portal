@@ -5,11 +5,71 @@ All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versio
 
 ## Unreleased
 
+## 0.3.0 — 2027-01-01
+
+Sign in to the portal with a browser. Minor release: header and API access is unchanged. Two runtime dependencies are newer.
+
+### Upgrade
+
+- **By itself, at the first start:** the sign-in form is on. The portal stores nothing and never writes to your documents.
+- **To do, for a Compose install:** run this in the folder of your `compose.yaml` (on macOS, write `shasum -a 256` for `sha256sum`). It
+  replaces `compose.yaml`, so carry over your own changes to that file. `.env` stays.
+
+  ```bash
+  base=https://github.com/BulletproofSoftwareAI/bulletproof-docs-portal/releases/download/v0.3.0
+  curl -fsSLO "$base/bulletproof-docs-portal-docker-compose.yml"
+  curl -fsSLO "$base/SHA256SUMS"
+  sha256sum -c --ignore-missing SHA256SUMS &&
+    mv bulletproof-docs-portal-docker-compose.yml compose.yaml &&
+    docker compose up -d
+  ```
+
+- **To do, for an install from source:** in the checkout, then restart the portal:
+
+  ```bash
+  git fetch --tags && git checkout v0.3.0 && .venv/bin/pip install -r requirements.txt
+  ```
+
+- **The `compose.yaml` in the repository still starts 0.2.12.** The file attached to the release starts 0.3.0.
+- **What behaves differently:** a request without a token that asks for HTML still gets 401, now with the sign-in form as its body instead
+  of JSON. Every request that sends the token in a header gets the same pages and headers as before. To keep the JSON answer and have no
+  browser sign-in, set `BROWSER_SIGNIN=0` in `.env` before you start the new version. The new `compose.yaml` passes that setting on; an
+  older one does not.
+- **If you run several workers or replicas:** browser sign-in needs one process, because each keeps its own sign-ins in memory. Run one
+  worker, or set `BROWSER_SIGNIN=0` and keep several for clients that send the token in a header. The administrator guide recommended several
+  workers until now.
+
+### To go back to 0.2.12
+
+Start the `compose.yaml` of the **0.3.0** tag, which names the 0.2.12 image (the file in the 0.2.12 tag starts 0.2.11). 0.2.12 ignores
+`BROWSER_SIGNIN` and has no sign-in, so a browser again needs something that adds the header.
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/BulletproofSoftwareAI/bulletproof-docs-portal/v0.3.0/compose.yaml &&
+  docker compose up -d
+```
+
+For an install from source, then restart the portal:
+
+```bash
+git checkout v0.2.12 && .venv/bin/pip install -r requirements.txt
+```
+
+### Added
+
+- **Sign-in page.** Opened in a browser, the portal now shows a form; enter `DOCS_PORTAL_TOKEN` and the pages open, with a sign-out button.
+  A session lasts 12 hours at most and ends when the portal restarts. Scripts, and a proxy that adds the header, get the same pages and
+  headers as before. Rules and limits: docs/ADMINISTRATOR.md, "Sign-in with a browser". `BROWSER_SIGNIN=0` switches it off.
+
 ### Changed
 
-- **New overview picture, briefing and slide deck.** They describe 0.2.12 (before: 0.2.9). The video is still the one for 0.2.9.
 - Runtime dependency (`requirements.txt`): `uvicorn[standard]` 0.56.0 → 0.58.0 (#52).
 - Runtime dependency (`requirements.txt`): `starlette` 1.10.0 → 1.11.0 (#57).
+- The SBOM in `docs/` lists the current dependencies again; it still named those of 0.2.10.
+- **Each release attaches a compose file that starts exactly that release**, `bulletproof-docs-portal-docker-compose.yml`, pinned by digest
+  and listed in the checksum file. The `compose.yaml` inside a tag names the release before it. See docs/INSTALL.md.
+- `compose.yaml` starts the 0.2.12 image; in the 0.2.12 tag it still starts 0.2.11.
+- **New overview picture, briefing and slide deck.** The briefing describes 0.3.0, the other two 0.2.12 (before: 0.2.9). The video is still the one for 0.2.9.
 - Dependabot waits 14 days before it proposes a new version. Security updates do not wait.
 
 ## 0.2.12 — 2026-12-30

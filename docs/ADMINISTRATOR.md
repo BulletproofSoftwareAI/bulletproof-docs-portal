@@ -13,12 +13,55 @@ tiny — one FastAPI file, no database, no writes — so "administration" is mos
 |----------|---------|--------|
 | `DOCS_ROOT` | `~/Code` | Absolute directory whose immediate subdirectories are the "projects". Resolved once at startup. |
 | `DOCS_PORTAL_TOKEN` | unset | Shared secret every request except `/healthz` and `/health` must present (`Authorization: Bearer <token>` or `X-Docs-Token`), compared in constant time. Unset, the portal answers 503 to everything but `/healthz` and `/health`. |
+| `BROWSER_SIGNIN` | `1` | `0` switches the [sign-in with a browser](#sign-in-with-a-browser) off. |
 | `DOCS_PORTAL_PDF_FETCH` | unset | Only the exact value `1` lets PDF export fetch the `http(s)://` and `file://` URLs a doc references (WeasyPrint's default fetcher). Unset, PDF export refuses every external reference, so a doc's remote images, and its inline `data:` images, are left out of its PDF. |
 | `DOCS_BASE_PATH` | unset | Path prefix in front of every URL the portal writes (page links, the trailing-slash redirect's `Location`, the openapi.json URL on `/docs` and `/redoc`), for a reverse proxy that serves the portal under it and strips it, e.g. Caddy `handle_path /api/docs-portal/*` with `DOCS_BASE_PATH=/api/docs-portal`. Read once at startup, never from a request header. Empty, or `/` plus segments matching `^[A-Za-z0-9][A-Za-z0-9._-]*$`, no trailing `/`, at most 200 characters; any other value stops the start ([SECURITY.md](../SECURITY.md#the-base-path-rule)). |
 
 Everything else — the include glob patterns (`INCLUDE_PATTERNS`), the excluded directory
 set (`EXCLUDE_DIRS`), the on-screen and print CSS — is defined in `app.py`. There is no
 config file. To change discovery behavior you edit the source.
+
+---
+
+## Sign-in with a browser
+
+Open `http://127.0.0.1:8094/` and the service shows a form. Enter the value of `DOCS_PORTAL_TOKEN`. The browser then
+holds a session cookie, and a **Sign out** button appears on the page. Scripts keep sending the
+token in a header; nothing changes for them.
+
+What holds for a session:
+
+- It opens what its token opens, for 12 hours at most. It ends at sign-out, when the token
+  changes and when the service restarts (sessions are kept in memory; run one worker process).
+  At most 200 sessions exist; the oldest goes first.
+- The cookie `bp_docs_portal_session` is `HttpOnly` and `SameSite=Lax`, and `Secure` when the page is served over
+  HTTPS. It holds a random value, not the token.
+- A `POST`, `PUT`, `PATCH` or `DELETE` with the cookie needs proof that a page of this service sent
+  it (`Sec-Fetch-Site: same-origin`, or an `Origin` equal to `Host`). Otherwise the answer is 403.
+- Five wrong tokens from one address within five minutes: the form answers 429 until the time is
+  up, also for the right token.
+- With `DOCS_BASE_PATH` set, the form, the redirects and the cookie's path carry that prefix.
+- Pages for a session allow one form target, the portal itself (`form-action 'self'`), and send
+  `Referrer-Policy: same-origin`. Pages fetched with a header keep the headers described below.
+
+`BROWSER_SIGNIN=0` switches the form and the cookie off. They are also off inside the
+bulletproofsoftware suite (it sets `BP_SERVICE`), which has its own sign-in.
+
+What this does not cover:
+
+- There is one shared token, so there are no personal accounts and no record of who signed in.
+- Over plain HTTP the token and the cookie can be read on the network. Use HTTPS for anything but
+  loopback. A proxy should pass `Host` on unchanged and set `X-Forwarded-Proto`.
+- Wrong tokens in a **header** are not limited. Use a long random token.
+- Behind a proxy, and usually in Docker, all people arrive from one address, so they share the limit
+  on wrong tokens.
+- The limit uses the address that uvicorn reports. Where uvicorn trusts `X-Forwarded-For` (by default
+  from loopback; see `--forwarded-allow-ips`), a sender there can name a new address for each try and
+  so avoid the limit. It remembers 1024 addresses; then the oldest goes.
+- A browser sends cookies to every port of a host name. Another service on the same host name
+  can receive this cookie.
+- The API pages `/docs` and `/redoc` load a script from a public CDN without an integrity check. Opened
+  while you are signed in, that script can read what you can read.
 
 ---
 
@@ -57,16 +100,20 @@ curl -s http://127.0.0.1:8094/healthz
 **launchd (macOS):** wrap the same `uvicorn` invocation in a user LaunchAgent plist with
 `KeepAlive` set.
 
-For more than a handful of concurrent readers, run several workers behind Uvicorn
-(`--workers N`) — the app is stateless, so workers need no coordination.
+With browser sign-in, run **one** worker, which is the default. Each process keeps its own sign-ins
+in memory, so with several workers or replicas a signed-in browser is asked for the token again
+whenever another process answers. If only clients that send the token in a header use the portal,
+set `BROWSER_SIGNIN=0` and run several workers (`--workers N`) for more concurrent readers; they
+need no coordination.
 
 ---
 
 ## Hardening — read before exposing it
 
 The app's only access control is one shared token (`DOCS_PORTAL_TOKEN`); it has **no
-per-user authorization and no rate limiting**. Its threat model is "a trusted local user
-browsing their own docs." Treat these as required controls before it
+per-user authorization**. Wrong tokens are limited only in the sign-in form (429 after five from
+one address within five minutes); requests with a token in a header have **no rate limiting**. Its
+threat model is "a trusted local user browsing their own docs." Treat these as required controls before it
 is reachable by anyone else:
 
 1. **Keep the bind address local.** The README and all examples use `--host 127.0.0.1`.
@@ -128,8 +175,8 @@ origin can show them inside its own page. Everything else may not be framed at a
 (`frame-ancestors 'none'`, `X-Frame-Options: DENY`): PDF and ZIP downloads, every JSON answer
 (errors, the token refusals, `/healthz`) and the API pages. "The same origin" is the origin the
 browser sees, so behind a reverse proxy it is the proxy's origin: any page served there can frame
-the portal. The portal has no form, no script and no action that changes state, so a framing page
-gains nothing from it.
+the portal. A page has no script, and its only form is the sign-out button of a browser session, so a
+framing page gains nothing from it. The sign-in form may not be framed.
 
 Consequence for authors: an `.html` doc that relied on its own `<style>` or script is shown
 unstyled and static. Use "View Raw" or the file itself for the original.
@@ -146,7 +193,7 @@ trees you trust is still the first control: any token holder can read every file
 
 ```bash
 curl -s http://127.0.0.1:8094/healthz
-# {"status":"ok","version":"0.2.12"}
+# {"status":"ok","version":"0.3.0"}
 ```
 
 Use this as your liveness probe. A non-200 or a connection error means the
@@ -165,9 +212,11 @@ docs-portal` under systemd). There is no application log file.
 
 - **CPU/RAM:** negligible at idle. PDF rendering is the only meaningful cost — WeasyPrint
   parses HTML and lays out pages per request. Large docs or bursts of PDF requests are the
-  scaling concern; add workers or a small queue in front if you see contention.
+  scaling concern; if you see contention, put a small queue in front, or add workers with
+  `BROWSER_SIGNIN=0` (browser sign-in needs one worker).
 - **Disk:** none written by the app. Doc size is bounded by whatever is under `DOCS_ROOT`.
-- **State:** none. Restarting the process loses nothing; discovery re-runs on each request.
+- **State:** only the browser sign-ins, in memory. A restart ends them; nothing else is lost, and
+  discovery re-runs on each request.
 
 ### Upgrades
 
@@ -184,7 +233,7 @@ bump, and re-run a scan (see [scan/scan-report.md](scan/scan-report.md)) if you 
 
 ## Backup / disaster recovery
 
-There is nothing to back up inside the app — it is stateless. Your source of truth is the
+There is nothing to back up inside the app — it stores nothing on disk. Your source of truth is the
 `DOCS_ROOT` tree (back that up with your normal file backups) and this repository. Recovery
 is: reinstall (see [INSTALL.md](INSTALL.md)) and re-point `DOCS_ROOT`.
 

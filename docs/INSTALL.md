@@ -6,6 +6,24 @@ install six Python packages, and run [Uvicorn](https://uvicorn.dev/). No databas
 no build step. To run it in a container instead, with only Docker on the host, see
 "Run in Docker" in the [README](../README.md#run-in-docker).
 
+## Use the image of this release
+
+The `compose.yaml` inside a release tag names the image of the release before it, because an image
+digest exists only after the release. Every release after 0.2.12 therefore attaches
+`bulletproof-docs-portal-docker-compose.yml`: the same file, set to exactly that release's
+image. To install one release, check out its tag and put that file in place of `compose.yaml`.
+Set `v` to the release, newer than 0.2.12. On macOS, write `shasum -a 256` for `sha256sum`:
+
+```bash
+v=X.Y.Z
+base=https://github.com/BulletproofSoftwareAI/bulletproof-docs-portal/releases/download/v$v
+curl -fsSLO "$base/bulletproof-docs-portal-docker-compose.yml"
+curl -fsSLO "$base/SHA256SUMS"
+sha256sum -c --ignore-missing SHA256SUMS &&
+  mv bulletproof-docs-portal-docker-compose.yml compose.yaml &&
+  docker compose up -d
+```
+
 ---
 
 ## Requirements
@@ -86,9 +104,8 @@ export DOCS_PORTAL_TOKEN="$(openssl rand -hex 24)"   # keep this value; clients 
 
 By default the portal serves projects under `~/Code`. Every route except `/healthz` and `/health` requires
 the token, sent as `Authorization: Bearer <token>` or `X-Docs-Token: <token>`. Without
-`DOCS_PORTAL_TOKEN` set the portal fails closed (HTTP 503). A browser does not send the
-header on its own: add it with a request-header extension scoped to `127.0.0.1:8094`, or
-use `curl` as in [How to use](HOW-TO-USE.md).
+`DOCS_PORTAL_TOKEN` set the portal fails closed (HTTP 503). A browser gets a form
+for the token; scripts use `curl` as in [How to use](HOW-TO-USE.md).
 
 To serve a different directory, set `DOCS_ROOT`:
 
@@ -103,7 +120,7 @@ DOCS_ROOT=/path/to/projects .venv/bin/uvicorn app:app --host 127.0.0.1 --port 80
 ```bash
 # Liveness probe — public, returns status and version only
 curl -s http://127.0.0.1:8094/healthz
-# → {"status":"ok","version":"0.2.12"}
+# → {"status":"ok","version":"0.3.0"}
 
 # The index page should return HTTP 200 with the token, 401 without it
 curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" http://127.0.0.1:8094/

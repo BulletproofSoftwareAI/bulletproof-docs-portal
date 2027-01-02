@@ -20,8 +20,8 @@ with a doc's path relative to that project (e.g. `README.md` or `docs/OVERVIEW.m
 
 ## Browsing (the UI)
 
-Open <http://127.0.0.1:8094> with the token header added by a request-header browser
-extension (a browser does not send it on its own). You land on the **Projects index** — a card listing every
+Open <http://127.0.0.1:8094> and enter the token in the form
+([rules and limits](ADMINISTRATOR.md#sign-in-with-a-browser)); **Sign out** is at the top of every page. You land on the **Projects index** — a card listing every
 subdirectory of `DOCS_ROOT` that contains at least one matching doc, with its doc count.
 
 1. **Click a project** → you see a tree of its docs, grouped by their top-level directory
@@ -106,7 +106,7 @@ so it reports only the status and the app version (no filesystem path).
 
 ```bash
 curl -s http://localhost:8094/healthz
-# → {"status":"ok","version":"0.2.12"}
+# → {"status":"ok","version":"0.3.0"}
 ```
 
 ### `GET /health` — health/v1
@@ -116,7 +116,7 @@ no token and gives every caller the same answer, with `Cache-Control: no-store`.
 
 ```bash
 curl -s http://localhost:8094/health
-# → {"contract":"health/v1","name":"docs-portal","version":"0.2.12","status":"ok",
+# → {"contract":"health/v1","name":"docs-portal","version":"0.3.0","status":"ok",
 #    "checks":[{"name":"docs_root","status":"ok","detail":"readable"},
 #              {"name":"access_token","status":"ok","detail":"set"}]}
 ```
