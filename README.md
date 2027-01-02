@@ -53,6 +53,10 @@ docker compose up -d   # pulls the published image (pinned by digest in compose.
 curl -s http://127.0.0.1:8094/healthz                     # {"status":"ok","version":"0.2.12"}
 ```
 
+This `compose.yaml` still starts the previous release, 0.2.12, which has no sign-in form: send the token
+in a header. To start the current release, see
+[Use the image of this release](docs/INSTALL.md#use-the-image-of-this-release).
+
 `DOCS_HOST_ROOT=/path/to/projects` (in `.env` or the environment) chooses the host directory
 mounted read-only as the projects root; the default is the folder this checkout sits in.
 `DOCS_PORTAL_PORT` moves the host port. `docker compose down` stops it.
@@ -159,8 +163,8 @@ An overview set lives in [`media/`](media/): a briefing document
 ([`media/system-overview.mp4`](media/system-overview.mp4)), and a slide deck
 ([`media/bulletproof-docs-portal-deck.pdf`](media/bulletproof-docs-portal-deck.pdf)).
 The overview infographic is
-[`docs/media/infographic.png`](docs/media/infographic.png). The infographic, briefing and deck
-describe 0.2.12, the video still describes 0.2.9. `docs/` describes the current release.
+[`docs/media/infographic.png`](docs/media/infographic.png). The briefing describes 0.3.0,
+the infographic and deck describe 0.2.12, the video still describes 0.2.9. `docs/` describes the current release.
 
 ## License
 

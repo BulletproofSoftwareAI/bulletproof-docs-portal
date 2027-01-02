@@ -100,16 +100,20 @@ curl -s http://127.0.0.1:8094/healthz
 **launchd (macOS):** wrap the same `uvicorn` invocation in a user LaunchAgent plist with
 `KeepAlive` set.
 
-For more than a handful of concurrent readers, run several workers behind Uvicorn
-(`--workers N`) — the app is stateless, so workers need no coordination.
+With browser sign-in, run **one** worker, which is the default. Each process keeps its own sign-ins
+in memory, so with several workers or replicas a signed-in browser is asked for the token again
+whenever another process answers. If only clients that send the token in a header use the portal,
+set `BROWSER_SIGNIN=0` and run several workers (`--workers N`) for more concurrent readers; they
+need no coordination.
 
 ---
 
 ## Hardening — read before exposing it
 
 The app's only access control is one shared token (`DOCS_PORTAL_TOKEN`); it has **no
-per-user authorization and no rate limiting**. Its threat model is "a trusted local user
-browsing their own docs." Treat these as required controls before it
+per-user authorization**. Wrong tokens are limited only in the sign-in form (429 after five from
+one address within five minutes); requests with a token in a header have **no rate limiting**. Its
+threat model is "a trusted local user browsing their own docs." Treat these as required controls before it
 is reachable by anyone else:
 
 1. **Keep the bind address local.** The README and all examples use `--host 127.0.0.1`.
@@ -208,9 +212,11 @@ docs-portal` under systemd). There is no application log file.
 
 - **CPU/RAM:** negligible at idle. PDF rendering is the only meaningful cost — WeasyPrint
   parses HTML and lays out pages per request. Large docs or bursts of PDF requests are the
-  scaling concern; add workers or a small queue in front if you see contention.
+  scaling concern; if you see contention, put a small queue in front, or add workers with
+  `BROWSER_SIGNIN=0` (browser sign-in needs one worker).
 - **Disk:** none written by the app. Doc size is bounded by whatever is under `DOCS_ROOT`.
-- **State:** none. Restarting the process loses nothing; discovery re-runs on each request.
+- **State:** only the browser sign-ins, in memory. A restart ends them; nothing else is lost, and
+  discovery re-runs on each request.
 
 ### Upgrades
 
@@ -227,7 +233,7 @@ bump, and re-run a scan (see [scan/scan-report.md](scan/scan-report.md)) if you 
 
 ## Backup / disaster recovery
 
-There is nothing to back up inside the app — it is stateless. Your source of truth is the
+There is nothing to back up inside the app — it stores nothing on disk. Your source of truth is the
 `DOCS_ROOT` tree (back that up with your normal file backups) and this repository. Recovery
 is: reinstall (see [INSTALL.md](INSTALL.md)) and re-point `DOCS_ROOT`.
 

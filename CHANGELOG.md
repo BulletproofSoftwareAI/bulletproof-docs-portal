@@ -35,6 +35,9 @@ Sign in to the portal with a browser. Minor release: header and API access is un
   of JSON. Every request that sends the token in a header gets the same pages and headers as before. To keep the JSON answer and have no
   browser sign-in, set `BROWSER_SIGNIN=0` in `.env` before you start the new version. The new `compose.yaml` passes that setting on; an
   older one does not.
+- **If you run several workers or replicas:** browser sign-in needs one process, because each keeps its own sign-ins in memory. Run one
+  worker, or set `BROWSER_SIGNIN=0` and keep several for clients that send the token in a header. The administrator guide recommended several
+  workers until now.
 
 ### To go back to 0.2.12
 
@@ -66,7 +69,7 @@ git checkout v0.2.12 && .venv/bin/pip install -r requirements.txt
 - **Each release attaches a compose file that starts exactly that release**, `bulletproof-docs-portal-docker-compose.yml`, pinned by digest
   and listed in the checksum file. The `compose.yaml` inside a tag names the release before it. See docs/INSTALL.md.
 - `compose.yaml` starts the 0.2.12 image; in the 0.2.12 tag it still starts 0.2.11.
-- **New overview picture, briefing and slide deck.** They describe 0.2.12 (before: 0.2.9). The video is still the one for 0.2.9.
+- **New overview picture, briefing and slide deck.** The briefing describes 0.3.0, the other two 0.2.12 (before: 0.2.9). The video is still the one for 0.2.9.
 - Dependabot waits 14 days before it proposes a new version. Security updates do not wait.
 
 ## 0.2.12 — 2026-12-30

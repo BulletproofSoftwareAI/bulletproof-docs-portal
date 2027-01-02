@@ -6,6 +6,8 @@ install six Python packages, and run [Uvicorn](https://uvicorn.dev/). No databas
 no build step. To run it in a container instead, with only Docker on the host, see
 "Run in Docker" in the [README](../README.md#run-in-docker).
 
+## Use the image of this release
+
 The `compose.yaml` inside a release tag names the image of the release before it, because an image
 digest exists only after the release. Every release after 0.2.12 therefore attaches
 `bulletproof-docs-portal-docker-compose.yml`: the same file, set to exactly that release's
