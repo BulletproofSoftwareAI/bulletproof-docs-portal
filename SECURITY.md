@@ -70,7 +70,8 @@ Known limits of the base path (the 0.2.7 security review, all Low):
 Pages and "View Raw" may be framed by the portal's own origin (`frame-ancestors 'self'`,
 `X-Frame-Options: SAMEORIGIN`); downloads, JSON answers and the API pages may not be framed at all
 (`'none'`, `DENY`). Behind a reverse proxy the origin is the proxy's, so any page served there can
-frame the portal; the portal has no form, no script and no action that changes state. A response
+frame the portal; a page has no script, and its only form is
+the sign-out button of a browser session. The sign-in form may not be framed. A response
 framed from another origin is in scope for a report.
 
 Known limits of the framing change, accepted after its second review (2026-11-23; all Low, and

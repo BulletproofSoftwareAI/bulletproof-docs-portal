@@ -19,6 +19,7 @@ It leaves out `.git`, `node_modules`, `dist`, `build` and Python environment and
 ## How it stays safe
 
 - One shared token guards every page except the two health checks, `/healthz` and `/health`. Without a token set, the portal answers 503; a missing or wrong token gets 401.
+- In a browser you enter the token in a form and stay signed in for up to 12 hours.
 - Paths with `..` and links that lead out of the folder are refused. Only listed documents are served.
 - Scripts, styles, frames and form fields are removed from documents before they are shown.
 - PDF export fetches nothing from the network. `DOCS_PORTAL_PDF_FETCH=1` allows it.
@@ -50,6 +51,5 @@ By default the portal shows the projects next to its own folder, mounted read-on
 
 ## Known limits
 
-- A browser does not send the token by itself. Use a header extension, a proxy that adds it, or the suite.
 - One token for everyone; there are no accounts.
 - No search and no editing.

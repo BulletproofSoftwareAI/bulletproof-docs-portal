@@ -86,9 +86,8 @@ export DOCS_PORTAL_TOKEN="$(openssl rand -hex 24)"   # keep this value; clients 
 
 By default the portal serves projects under `~/Code`. Every route except `/healthz` and `/health` requires
 the token, sent as `Authorization: Bearer <token>` or `X-Docs-Token: <token>`. Without
-`DOCS_PORTAL_TOKEN` set the portal fails closed (HTTP 503). A browser does not send the
-header on its own: add it with a request-header extension scoped to `127.0.0.1:8094`, or
-use `curl` as in [How to use](HOW-TO-USE.md).
+`DOCS_PORTAL_TOKEN` set the portal fails closed (HTTP 503). A browser gets a form
+for the token; scripts use `curl` as in [How to use](HOW-TO-USE.md).
 
 To serve a different directory, set `DOCS_ROOT`:
 

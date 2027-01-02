@@ -5,6 +5,14 @@ All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versio
 
 ## Unreleased
 
+### Added
+
+- **Sign-in page.** Opened in a browser, the portal now shows a form; enter `DOCS_PORTAL_TOKEN` and the
+  pages open, with a sign-out button. Rules and limits: docs/ADMINISTRATOR.md, "Sign-in with a
+  browser". Upgrade: nothing to do. Scripts, and a proxy that adds the header, get the same pages and
+  headers as before. A request without a token that asks for HTML still gets 401, now with the form as
+  its body. `BROWSER_SIGNIN=0` keeps the earlier JSON answer.
+
 ### Changed
 
 - **New overview picture, briefing and slide deck.** They describe 0.2.12 (before: 0.2.9). The video is still the one for 0.2.9.
