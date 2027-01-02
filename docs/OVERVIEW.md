@@ -112,6 +112,7 @@ The app is configured entirely through environment variables:
 |----------|---------|--------|
 | `DOCS_ROOT` | `~/Code` | The directory whose immediate subdirectories are treated as projects. Resolved to an absolute path at startup. |
 | `DOCS_PORTAL_TOKEN` | unset | Shared secret every request except `/healthz` and `/health` must present (`Authorization: Bearer <token>` or `X-Docs-Token`). Unset, the portal answers 503 (fails closed). |
+| `BROWSER_SIGNIN` | `1` | `0` switches the [sign-in with a browser](ADMINISTRATOR.md#sign-in-with-a-browser) off. |
 | `DOCS_PORTAL_PDF_FETCH` | unset | Only the exact value `1` lets PDF export fetch the URLs a doc references; unset, external images and stylesheets, and inline `data:` images, are left out of PDFs (see the [Administrator Guide](ADMINISTRATOR.md#pdf-export-and-ssrf)). |
 | `DOCS_BASE_PATH` | unset | Path prefix in front of every URL the portal writes, for a reverse proxy that serves it under that prefix and strips it (e.g. `/api/docs-portal`). Read once at startup, never from a request; a value outside the rule in [SECURITY.md](../SECURITY.md#the-base-path-rule) stops the start. |
 

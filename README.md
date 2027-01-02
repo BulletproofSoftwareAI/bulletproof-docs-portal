@@ -33,8 +33,8 @@ a missing or wrong token gets HTTP 401.
 curl -s -H "Authorization: Bearer $DOCS_PORTAL_TOKEN" http://127.0.0.1:8094/
 ```
 
-A browser does not send that header on its own: add it with a request-header extension
-scoped to `127.0.0.1:8094`, or use `curl` as shown in [How to use](docs/HOW-TO-USE.md).
+In a browser, open <http://127.0.0.1:8094> and enter the token in the form
+([rules and limits](docs/ADMINISTRATOR.md#sign-in-with-a-browser)). `BROWSER_SIGNIN=0` switches the form off.
 
 The portal listens on port 8094, the port the suite runs it on (it used 8090 before, which
 is markdown-for-agents' port). The [shared port table](https://github.com/BulletproofSoftwareAI/bulletproof-marketplace/blob/main/PORTS.md)

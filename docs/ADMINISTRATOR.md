@@ -13,12 +13,55 @@ tiny — one FastAPI file, no database, no writes — so "administration" is mos
 |----------|---------|--------|
 | `DOCS_ROOT` | `~/Code` | Absolute directory whose immediate subdirectories are the "projects". Resolved once at startup. |
 | `DOCS_PORTAL_TOKEN` | unset | Shared secret every request except `/healthz` and `/health` must present (`Authorization: Bearer <token>` or `X-Docs-Token`), compared in constant time. Unset, the portal answers 503 to everything but `/healthz` and `/health`. |
+| `BROWSER_SIGNIN` | `1` | `0` switches the [sign-in with a browser](#sign-in-with-a-browser) off. |
 | `DOCS_PORTAL_PDF_FETCH` | unset | Only the exact value `1` lets PDF export fetch the `http(s)://` and `file://` URLs a doc references (WeasyPrint's default fetcher). Unset, PDF export refuses every external reference, so a doc's remote images, and its inline `data:` images, are left out of its PDF. |
 | `DOCS_BASE_PATH` | unset | Path prefix in front of every URL the portal writes (page links, the trailing-slash redirect's `Location`, the openapi.json URL on `/docs` and `/redoc`), for a reverse proxy that serves the portal under it and strips it, e.g. Caddy `handle_path /api/docs-portal/*` with `DOCS_BASE_PATH=/api/docs-portal`. Read once at startup, never from a request header. Empty, or `/` plus segments matching `^[A-Za-z0-9][A-Za-z0-9._-]*$`, no trailing `/`, at most 200 characters; any other value stops the start ([SECURITY.md](../SECURITY.md#the-base-path-rule)). |
 
 Everything else — the include glob patterns (`INCLUDE_PATTERNS`), the excluded directory
 set (`EXCLUDE_DIRS`), the on-screen and print CSS — is defined in `app.py`. There is no
 config file. To change discovery behavior you edit the source.
+
+---
+
+## Sign-in with a browser
+
+Open `http://127.0.0.1:8094/` and the service shows a form. Enter the value of `DOCS_PORTAL_TOKEN`. The browser then
+holds a session cookie, and a **Sign out** button appears on the page. Scripts keep sending the
+token in a header; nothing changes for them.
+
+What holds for a session:
+
+- It opens what its token opens, for 12 hours at most. It ends at sign-out, when the token
+  changes and when the service restarts (sessions are kept in memory; run one worker process).
+  At most 200 sessions exist; the oldest goes first.
+- The cookie `bp_docs_portal_session` is `HttpOnly` and `SameSite=Lax`, and `Secure` when the page is served over
+  HTTPS. It holds a random value, not the token.
+- A `POST`, `PUT`, `PATCH` or `DELETE` with the cookie needs proof that a page of this service sent
+  it (`Sec-Fetch-Site: same-origin`, or an `Origin` equal to `Host`). Otherwise the answer is 403.
+- Five wrong tokens from one address within five minutes: the form answers 429 until the time is
+  up, also for the right token.
+- With `DOCS_BASE_PATH` set, the form, the redirects and the cookie's path carry that prefix.
+- Pages for a session allow one form target, the portal itself (`form-action 'self'`), and send
+  `Referrer-Policy: same-origin`. Pages fetched with a header keep the headers described below.
+
+`BROWSER_SIGNIN=0` switches the form and the cookie off. They are also off inside the
+bulletproofsoftware suite (it sets `BP_SERVICE`), which has its own sign-in.
+
+What this does not cover:
+
+- There is one shared token, so there are no personal accounts and no record of who signed in.
+- Over plain HTTP the token and the cookie can be read on the network. Use HTTPS for anything but
+  loopback. A proxy should pass `Host` on unchanged and set `X-Forwarded-Proto`.
+- Wrong tokens in a **header** are not limited. Use a long random token.
+- Behind a proxy, and usually in Docker, all people arrive from one address, so they share the limit
+  on wrong tokens.
+- The limit uses the address that uvicorn reports. Where uvicorn trusts `X-Forwarded-For` (by default
+  from loopback; see `--forwarded-allow-ips`), a sender there can name a new address for each try and
+  so avoid the limit. It remembers 1024 addresses; then the oldest goes.
+- A browser sends cookies to every port of a host name. Another service on the same host name
+  can receive this cookie.
+- The API pages `/docs` and `/redoc` load a script from a public CDN without an integrity check. Opened
+  while you are signed in, that script can read what you can read.
 
 ---
 
@@ -128,8 +171,8 @@ origin can show them inside its own page. Everything else may not be framed at a
 (`frame-ancestors 'none'`, `X-Frame-Options: DENY`): PDF and ZIP downloads, every JSON answer
 (errors, the token refusals, `/healthz`) and the API pages. "The same origin" is the origin the
 browser sees, so behind a reverse proxy it is the proxy's origin: any page served there can frame
-the portal. The portal has no form, no script and no action that changes state, so a framing page
-gains nothing from it.
+the portal. A page has no script, and its only form is the sign-out button of a browser session, so a
+framing page gains nothing from it. The sign-in form may not be framed.
 
 Consequence for authors: an `.html` doc that relied on its own `<style>` or script is shown
 unstyled and static. Use "View Raw" or the file itself for the original.
