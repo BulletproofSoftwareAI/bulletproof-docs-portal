@@ -43,7 +43,7 @@ from starlette.routing import Match
 from weasyprint import HTML
 from weasyprint.urls import URLFetcher
 
-__version__ = "0.2.12"  # the version source; CHANGELOG.md follows it
+__version__ = "0.3.0"  # the version source; CHANGELOG.md follows it
 
 # PDF export renders only the document itself. WeasyPrint's default fetcher follows every
 # http(s):// and file:// reference in the HTML, so a doc could make the portal request internal

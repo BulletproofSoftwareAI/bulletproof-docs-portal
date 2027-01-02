@@ -5,11 +5,10 @@ machine-readable SBOM is committed alongside it in **CycloneDX 1.x** format:
 
 - [`bulletproof-docs-portal.cyclonedx.json`](bulletproof-docs-portal.cyclonedx.json)
 
-It was generated from a clean virtualenv install of [`requirements.txt`](../requirements.txt)
+It was generated on 2027-01-01 (release 0.3.0) from a clean virtualenv install of [`requirements.txt`](../requirements.txt)
 using `cyclonedx-py` 7.3.1, so it captures the full runtime dependency tree — not just the
-six direct packages. In 0.2.0 the `weasyprint` entry was edited by hand from 69.0 to 70.0
-(version, purl, hash) rather than regenerated; run the command under "Regenerating the SBOM"
-to get pure generator output.
+six direct packages. Each component carries the publisher's SHA-256 digest from
+the PyPI JSON API, which was added after the generator ran.
 
 ---
 
@@ -19,11 +18,11 @@ These are the packages the application declares in `requirements.txt`:
 
 | Package | Version | License | Role |
 |---------|---------|---------|------|
-| [fastapi](https://pypi.org/project/fastapi/) | 0.140.7 | MIT | Web framework, routing, responses |
-| [starlette](https://pypi.org/project/starlette/) | 1.3.1 | BSD-3-Clause | ASGI toolkit under FastAPI, pinned directly |
-| [uvicorn[standard]](https://pypi.org/project/uvicorn/) | 0.32.0 | BSD-3-Clause | ASGI server |
-| [markdown](https://pypi.org/project/Markdown/) | 3.8.1 | BSD | Markdown → HTML rendering |
-| [pygments](https://pypi.org/project/Pygments/) | 2.20.0 | BSD-2-Clause | Code syntax highlighting |
+| [fastapi](https://pypi.org/project/fastapi/) | 0.166.0 | MIT | Web framework, routing, responses |
+| [starlette](https://pypi.org/project/starlette/) | 1.11.0 | BSD-3-Clause | ASGI toolkit under FastAPI, pinned directly |
+| [uvicorn[standard]](https://pypi.org/project/uvicorn/) | 0.58.0 | BSD-3-Clause | ASGI server |
+| [markdown](https://pypi.org/project/Markdown/) | 3.11.4 | BSD | Markdown → HTML rendering |
+| [pygments](https://pypi.org/project/Pygments/) | 2.21.0 | BSD-2-Clause | Code syntax highlighting |
 | [weasyprint](https://pypi.org/project/weasyprint/) | 70.0 | BSD | HTML → PDF conversion |
 
 > **Security-relevant pins.** `weasyprint` is held at **70.0+** (fixes CVE-2026-106443, arbitrary code
@@ -36,7 +35,7 @@ These are the packages the application declares in `requirements.txt`:
 
 ## Transitive inventory
 
-The full graph resolves to **34 components** (direct + transitive). The
+The full graph resolves to **35 components** (direct + transitive). The
 [CycloneDX JSON](bulletproof-docs-portal.cyclonedx.json) is the authoritative list; the
 notable transitive libraries include:
 
@@ -53,7 +52,7 @@ notable transitive libraries include:
 
 ## License distribution
 
-Across all 34 components (licenses as declared by upstream package metadata, counted from the
+Across all 35 components (licenses as declared by upstream package metadata, counted from the
 CycloneDX JSON):
 
 | License | Components |
@@ -65,13 +64,13 @@ CycloneDX JSON):
 | MIT-0 | 1 |
 | MIT-CMU | 1 |
 | PSF-2.0 | 1 |
-| Apache-2.0 | 1 |
+| Apache-2.0 | 2 |
 | MIT / Apache-2.0 (dual) | 1 |
-| GPL-2.0-or-later / LGPL-2.0+ / MPL-1.1 (multi-licensed) | 1 |
+| GPL-2.0-or-later / LGPL-2.1+ / MPL-1.1 (multi-licensed) | 1 |
 
 All are permissive or weak-copyleft licenses compatible with distributing this Apache-2.0
 project. The single component with a `GPL-2.0-or-later` option (`Pyphen`) is **multi-licensed**
-and also offered under LGPL-2.0+ and MPL-1.1, which are compatible; no dependency imposes a
+and also offered under LGPL-2.1+ and MPL-1.1, which are compatible; no dependency imposes a
 strong-copyleft obligation on the portal itself. The seven "license unknown" low findings in
 the scan reflect components whose upstream metadata does not machine-declare a SPDX id (the
 license is stated in their project text); they are cataloged, not license-free.

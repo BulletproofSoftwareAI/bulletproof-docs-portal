@@ -106,7 +106,7 @@ so it reports only the status and the app version (no filesystem path).
 
 ```bash
 curl -s http://localhost:8094/healthz
-# → {"status":"ok","version":"0.2.12"}
+# → {"status":"ok","version":"0.3.0"}
 ```
 
 ### `GET /health` — health/v1
@@ -116,7 +116,7 @@ no token and gives every caller the same answer, with `Cache-Control: no-store`.
 
 ```bash
 curl -s http://localhost:8094/health
-# → {"contract":"health/v1","name":"docs-portal","version":"0.2.12","status":"ok",
+# → {"contract":"health/v1","name":"docs-portal","version":"0.3.0","status":"ok",
 #    "checks":[{"name":"docs_root","status":"ok","detail":"readable"},
 #              {"name":"access_token","status":"ok","detail":"set"}]}
 ```
