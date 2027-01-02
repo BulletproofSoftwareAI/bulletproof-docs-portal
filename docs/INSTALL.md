@@ -6,6 +6,22 @@ install six Python packages, and run [Uvicorn](https://uvicorn.dev/). No databas
 no build step. To run it in a container instead, with only Docker on the host, see
 "Run in Docker" in the [README](../README.md#run-in-docker).
 
+The `compose.yaml` inside a release tag names the image of the release before it, because an image
+digest exists only after the release. Every release after 0.2.12 therefore attaches
+`bulletproof-docs-portal-docker-compose.yml`: the same file, set to exactly that release's
+image. To install one release, check out its tag and put that file in place of `compose.yaml`.
+Set `v` to the release, newer than 0.2.12. On macOS, write `shasum -a 256` for `sha256sum`:
+
+```bash
+v=X.Y.Z
+base=https://github.com/BulletproofSoftwareAI/bulletproof-docs-portal/releases/download/v$v
+curl -fsSLO "$base/bulletproof-docs-portal-docker-compose.yml"
+curl -fsSLO "$base/SHA256SUMS"
+sha256sum -c --ignore-missing SHA256SUMS &&
+  mv bulletproof-docs-portal-docker-compose.yml compose.yaml &&
+  docker compose up -d
+```
+
 ---
 
 ## Requirements
