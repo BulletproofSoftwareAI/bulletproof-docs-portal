@@ -11,6 +11,11 @@ All notable changes to bulletproof-docs-portal. Versions follow [Semantic Versio
 - Runtime dependency (`requirements.txt`): `uvicorn[standard]` 0.56.0 → 0.58.0 (#52).
 - Runtime dependency (`requirements.txt`): `starlette` 1.10.0 → 1.11.0 (#57).
 - Dependabot waits 14 days before it proposes a new version. Security updates do not wait.
+- `compose.yaml` starts the 0.2.12 image; in the 0.2.12 tag it still starts 0.2.11. An existing Docker install: take the new file and
+  run `docker compose up -d`.
+- **Each release attaches a compose file that starts exactly that release**,
+  `bulletproof-docs-portal-docker-compose.yml`, pinned by digest and listed in the checksum file. The `compose.yaml` inside
+  a tag names the release before it. See docs/INSTALL.md. Nothing to do for an existing install.
 
 ## 0.2.12 — 2026-12-30
 
