@@ -53,7 +53,11 @@ What this does not cover:
 - Over plain HTTP the token and the cookie can be read on the network. Use HTTPS for anything but
   loopback. A proxy should pass `Host` on unchanged and set `X-Forwarded-Proto`.
 - Wrong tokens in a **header** are not limited. Use a long random token.
-- Behind a proxy all people share the proxy's address, so they also share the limit on wrong tokens.
+- Behind a proxy, and usually in Docker, all people arrive from one address, so they share the limit
+  on wrong tokens.
+- The limit uses the address that uvicorn reports. Where uvicorn trusts `X-Forwarded-For` (by default
+  from loopback; see `--forwarded-allow-ips`), a sender there can name a new address for each try and
+  so avoid the limit. It remembers 1024 addresses; then the oldest goes.
 - A browser sends cookies to every port of a host name. Another service on the same host name
   can receive this cookie.
 - The API pages `/docs` and `/redoc` load a script from a public CDN without an integrity check. Opened
