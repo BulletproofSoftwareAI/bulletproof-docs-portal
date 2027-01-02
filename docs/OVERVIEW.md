@@ -39,8 +39,9 @@ It is intended to run locally (bound to `127.0.0.1`) against your own project tr
 | `LICENSE`, `NOTICE` | Apache-2.0 license text and attribution notice |
 | [`docs/`](.) | This documentation set, SBOM, and the security scan artifacts |
 
-There is no frontend build and no persistent storage — by design. The app holds no state;
-it reads from the filesystem on every request.
+There is no frontend build and no persistent storage — by design. The app reads the
+documents from the filesystem on every request. In memory it keeps only the browser sign-ins and the recent
+wrong attempts to sign in; a restart ends both.
 
 ---
 
